@@ -27,7 +27,10 @@ from supportsense.config import DomainConfig, load_config
 ROOT = Path(__file__).resolve().parents[2]
 RAW_DIR = ROOT / "data" / "generated" / "synthetic_raw"   # git-ignored cache
 OUT_DIR = ROOT / "data" / "synthetic"                     # committed test sets
-GENERATOR_MODEL = "openai/gpt-oss-120b"                   # family A (see brief)
+GENERATOR_MODEL = "qwen/qwen3.8-27b"                      # family B (see brief)
+# Groq's free tier caps Qwen at 1,000 output tokens per minute and refuses any request
+# that could exceed it, so reasoning is off and each request's output is capped.
+MAX_OUTPUT_TOKENS = 900
 PROMPT_VERSION = "gen-v2"
 
 # Share of each category's tickets per (sentiment, escalation) profile.
@@ -154,11 +157,20 @@ def _done_cells(domain: str) -> set[str]:
         return {json.loads(line)["cell_id"] for line in fh if line.strip()}
 
 
-def generate(cfg: DomainConfig, per_category: int = 100, chat=None, reasoning_effort: str = "low") -> int:
+def generate(
+    cfg: DomainConfig,
+    per_category: int = 100,
+    chat=None,
+    reasoning_effort: str = "none",
+    model: str = GENERATOR_MODEL,
+) -> int:
     """Generate every planned cell not yet in the raw cache. Returns tickets written."""
     from supportsense.llm import DailyLimitReached, chat_json
 
-    chat = chat or chat_json
+    if chat is None:
+        from functools import partial
+
+        chat = partial(chat_json, max_tokens=MAX_OUTPUT_TOKENS)
     cells = plan_cells(cfg, per_category)
     done = _done_cells(cfg.name)
     todo = [c for c in cells if c.cell_id not in done]
@@ -167,7 +179,7 @@ def generate(cfg: DomainConfig, per_category: int = 100, chat=None, reasoning_ef
     written = 0
     for k, cell in enumerate(todo, 1):
         try:
-            resp = chat(GENERATOR_MODEL, SYSTEM, user_prompt(cfg, cell), reasoning_effort=reasoning_effort)
+            resp = chat(model, SYSTEM, user_prompt(cfg, cell), reasoning_effort=reasoning_effort)
         except DailyLimitReached as exc:
             print(f"Stopping: {exc}. Re-run later to resume.")
             break
@@ -180,7 +192,7 @@ def generate(cfg: DomainConfig, per_category: int = 100, chat=None, reasoning_ef
             for i, text in sorted(tickets.items()):
                 fh.write(json.dumps({
                     **asdict(cell), "styles": None, "style": cell.styles[i], "text": text,
-                    "model": GENERATOR_MODEL, "prompt_version": PROMPT_VERSION, "generated_at": now,
+                    "model": model, "prompt_version": PROMPT_VERSION, "generated_at": now,
                 }) + "\n")
         written += len(tickets)
         print(f"{datetime.now():%H:%M:%S} {cfg.name}: cell {len(done) + k}/{len(cells)}", flush=True)
@@ -235,7 +247,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--domain", required=True)
     parser.add_argument("--per-category", type=int, default=100)
-    parser.add_argument("--reasoning", choices=["low", "medium", "high"], default="low")
+    parser.add_argument("--reasoning", choices=["none", "low", "medium", "high"], default="none")
+    parser.add_argument("--model", default=GENERATOR_MODEL)
     parser.add_argument("--finalize", action="store_true", help="dedupe, redact and write the test set")
     args = parser.parse_args(argv)
     cfg = load_config(args.domain)
@@ -244,7 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.finalize:
         finalize(cfg.name)
     else:
-        generate(cfg, args.per_category, reasoning_effort=args.reasoning)
+        generate(cfg, args.per_category, reasoning_effort=args.reasoning, model=args.model)
     return 0
 
 

@@ -64,7 +64,7 @@ evals/               thresholds, gate, golden set, rubric
 
 | Job | Model |
 | --- | --- |
-| Generate synthetic tickets | `openai/gpt-oss-120b` via Groq (family A) |
+| Generate synthetic tickets | `qwen/qwen3.8-27b` via Groq, reasoning off (family B) |
 | Label sentiment and escalation proxy | Claude Haiku 5.5, medium effort (family C); about $0.85 for all 24.6k tickets |
 | Draft answers | Qwen, 3–4B local or `qwen/qwen3.8-27b` via Groq (family B) |
 | Judge answers | `openai/gpt-oss-120b` via Groq (family A) |

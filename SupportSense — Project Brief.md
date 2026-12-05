@@ -79,7 +79,7 @@ Everything runs on free tools, a Mac and Kaggle's free GPU quota, except LLM lab
 | Cross-domain test sets | \~1–2K synthetic tickets for 2 domains (e.g. backup SaaS, payments app) | Held out, never trained on; marked synthetic in the README |
 | Help docs for RAG | Docs of 2 open-source SaaS products with permissive licenses | Check each license and robots.txt; index a few hundred pages |
 | GPU for fine-tuning | [Kaggle notebooks](https://www.kaggle.com/docs/efficient-gpu-usage) | About 30 GPU hours a week on P100 or 2x T4; DeBERTa-base on 27K short texts fits in one session |
-| LLM for answers and judging | Groq free tier: `openai/gpt-oss-120b` (family A); a 3–4B Qwen model on Ollama locally, or `qwen/qwen3.8-27b` on Groq (family B) | Checked Dec 5, 2026: Groq offers gpt-oss and Qwen chat models, no Llama. Free tier is 1,000 requests/day, 8,000 tokens/minute and 200,000 tokens/day per model. The Mac has 8 GB RAM, so local models must stay at 3–4B. No employer accounts |
+| LLM for answers and judging | Groq free tier: `openai/gpt-oss-120b` (family A); a 3–4B Qwen model on Ollama locally, or `qwen/qwen3.8-27b` on Groq (family B) | Checked Dec 5, 2026: Groq offers gpt-oss and Qwen chat models, no Llama. Free tier is 1,000 requests/day, 8,000 tokens/minute and 200,000 tokens/day per model; Qwen is also held to 1,000 output tokens/minute, so it runs with reasoning off. The Mac has 8 GB RAM, so local models must stay at 3–4B. No employer accounts |
 | LLM for labeling | Claude Haiku 5.5 (`claude-haiku-5-5`), medium effort, paid API | Groq's 200k tokens/day would take about 10 days for 24.6k tickets. Haiku labels them in about an hour for roughly $0.85 at $0.10 / $0.50 per million input / output tokens. On the 195 hand-labeled rows it matched gpt-oss-120b on escalation (kappa 0.90) and came close on sentiment (0.79 vs 0.82); gpt-oss-20b failed (escalation kappa 0.10) |
 | Embeddings and vector store | bge-small + Qdrant (local) | Same stack as the Clinical Trial Co-Pilot |
 | PII redaction | Microsoft Presidio | Open source, runs locally |
@@ -109,7 +109,7 @@ Target numbers are set after the first baseline run. Every metric gets a pass th
 
 | Job | Model |
 | --- | --- |
-| Generate synthetic test tickets | Family A: `openai/gpt-oss-120b` (Groq) |
+| Generate synthetic test tickets | Family B: `qwen/qwen3.8-27b` (Groq), reasoning off. Not Claude, which made the training labels; gpt-oss-120b's daily quota was spent on labeling |
 | Label sentiment and escalation proxy | Family C: Claude Haiku 5.5, medium effort, checked against the hand-labeled gold set |
 | Draft answers | Family B: Qwen (3–4B local, or `qwen/qwen3.8-27b` on Groq) |
 | Judge answers (LLM-judge rubric, Ragas) | Family A: `openai/gpt-oss-120b`, never the family that drafted the answer |
@@ -181,6 +181,7 @@ The biggest risk is overclaiming realism. The README states plainly what is synt
 | Bitext has little emotional range: a pilot of 200 rows was 94% neutral, 0% positive and 2.5% escalation, mostly driven by profanity | Report it; the gold set over-samples emotional rows (100 of 300) and reports agreement per sample; expect sentiment and escalation to be the hardest part of the domain shift |
 | Escalation labels come from wording, not real outcomes | Call it an escalation-risk proxy in the code, README and resume; never claim it predicts real complaints |
 | One LLM generating, labeling and judging grades its own work | Separate models per job across three model families; README lists them |
+| Qwen both writes the synthetic test tickets and drafts answers | Triage results are unaffected: test labels come from the generation request, and the training labels come from Claude. For RAG, answers are judged by gpt-oss, not Qwen; note the overlap when reporting RAG results |
 | CI runners cannot run a local 7B model | CPU-only checks on every PR; LLM judge via free API on a small golden set; full run nightly |
 | Synthetic test tickets may be too easy or repetitive | Vary prompts and personas; dedupe; spot-read 100 before use |
 | Bandit data is from fashion e-commerce, not support | Present it as off-policy evaluation of next-best-action; add obp synthetic support actions |
