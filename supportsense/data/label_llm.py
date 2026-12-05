@@ -22,7 +22,7 @@ from supportsense.data.bitext import CACHE_DIR, load_splits
 
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 LABELS_PATH = CACHE_DIR / "labels_llm.jsonl"
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v3"
 SENTIMENTS = ("negative", "neutral", "positive")
 
 SYSTEM = """You label customer-support messages. For each message return:
@@ -32,6 +32,9 @@ sentiment: the customer's emotional tone.
   - neutral: plain request or question with no clear emotion
   - positive: thankful, pleased, friendly enthusiasm
   Politeness alone ("please", "could you") is neutral, not positive.
+  A plain request to file a complaint, claim or reclamation, with no emotional words,
+  is neutral: the request itself is not an emotion. Words that state dissatisfaction
+  ("not happy", "my experience was bad") make it negative.
 
 escalation: 1 if the message shows a real risk of turning into a formal complaint,
 otherwise 0. Mark 1 only when the wording shows at least one of:
@@ -40,7 +43,8 @@ otherwise 0. Mark 1 only when the wording shows at least one of:
   - a threat to cancel, leave, dispute a charge, post a public review, or take legal action
   - a demand for a manager or supervisor
   - the customer says the problem keeps happening or they have already tried and failed
-  Mild swear words on their own ("damn", "bloody", "hell") are 0; they still make the
+    ("I can't do X" on its own is a plain problem report, not a repeated failure)
+  Mild swear words on their own ("damn", "goddamn", "bloody", "hell") are 0; they still make the
   sentiment negative. A plain request to cancel, get a refund or file a complaint is 0
   unless one of the above is also present. Apply these rules the same way to every message.
 
