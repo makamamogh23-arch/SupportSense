@@ -53,8 +53,8 @@ def chat_json(
     *,
     reasoning_effort: str | None = "low",
     max_tokens: int = 2048,
-    max_wait_s: float = 120.0,
-    retries: int = 6,
+    max_wait_s: float = 900.0,
+    retries: int = 20,
 ) -> dict:
     """One chat call at temperature 0 that must return a JSON object."""
     import httpx

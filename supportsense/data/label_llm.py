@@ -127,7 +127,7 @@ def label(
                 fh.write(json.dumps(row) + "\n")
         written += len(labels)
         total_done = len(done) + written
-        print(f"{total_done}/{len(done) + len(todo)} labeled ({len(texts) - len(labels)} dropped in this batch)")
+        print(f"{datetime.now():%H:%M:%S} {total_done}/{len(done) + len(todo)} labeled ({len(texts) - len(labels)} dropped in this batch)")
     return written
 
 
