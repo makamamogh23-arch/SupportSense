@@ -165,6 +165,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seed", type=int, default=0, help="shuffle seed, so a --limit pilot is a random sample")
     parser.add_argument("--gold", action="store_true", help="label only the rows in the gold sheet")
     parser.add_argument("--all", action="store_true", help="label every row, not just the training subset")
+    parser.add_argument("--provider", choices=["groq", "anthropic"], default="groq")
+    parser.add_argument("--out", type=Path, default=LABELS_PATH, help="labels file (JSONL)")
     args = parser.parse_args(argv)
 
     splits = load_splits()
@@ -178,9 +180,14 @@ def main(argv: list[str] | None = None) -> int:
         gold_ids = set(pd.read_csv(SHEET, dtype=str)["ticket_id"])
         df = df[df["ticket_id"].isin(gold_ids)]
     if args.limit:
-        done = _done_ids()
+        done = _done_ids(args.out)
         df = df[~df["ticket_id"].isin(done)].head(args.limit)
-    label(df, model=args.model, batch=args.batch, reasoning_effort=args.reasoning)
+    chat = None
+    if args.provider == "anthropic":
+        from supportsense.llm import chat_json_claude
+
+        chat = chat_json_claude
+    label(df, model=args.model, batch=args.batch, reasoning_effort=args.reasoning, path=args.out, chat=chat)
     return 0
 
 

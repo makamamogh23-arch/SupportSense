@@ -84,3 +84,39 @@ def test_training_subset_takes_all_emotional_rows_then_random():
     assert sub["ticket_id"].is_unique and not sub["ticket_id"].eq("te0").any()
     assert (sub["stratum"] == "emotional").sum() == 10
     assert sub[sub.stratum == "emotional"]["text"].str.contains("damn").all()
+
+
+def test_claude_client_parses_structured_output_and_skips_bad_stops(monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    from supportsense import llm
+
+    calls = []
+
+    def make_response(stop):
+        text = json.dumps({"labels": [{"i": 0, "sentiment": "negative", "escalation": 1}]})
+        return SimpleNamespace(
+            stop_reason=stop,
+            content=[SimpleNamespace(type="thinking", thinking=""), SimpleNamespace(type="text", text=text)],
+            usage=SimpleNamespace(input_tokens=10, output_tokens=5),
+        )
+
+    class FakeMessages:
+        stop = "end_turn"
+
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            return make_response(self.stop)
+
+    fake = SimpleNamespace(messages=FakeMessages())
+    monkeypatch.setattr(llm, "_claude_client", fake)
+
+    out = llm.chat_json_claude("claude-haiku-5-5", "sys", "0. text", reasoning_effort="low")
+    assert parse_labels(out, 1) == {0: ("negative", 1)}
+    cfg = calls[0]["output_config"]
+    assert cfg["effort"] == "low" and cfg["format"]["type"] == "json_schema"
+    assert "temperature" not in calls[0]
+
+    fake.messages.stop = "max_tokens"
+    assert llm.chat_json_claude("claude-haiku-5-5", "sys", "0. text") == {"labels": []}

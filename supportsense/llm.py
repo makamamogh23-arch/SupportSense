@@ -16,6 +16,28 @@ GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
 
+LABEL_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "labels": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "i": {"type": "integer"},
+                    "sentiment": {"type": "string", "enum": ["negative", "neutral", "positive"]},
+                    "escalation": {"type": "integer", "enum": [0, 1]},
+                },
+                "required": ["i", "sentiment", "escalation"],
+                "additionalProperties": False,
+            },
+        }
+    },
+    "required": ["labels"],
+    "additionalProperties": False,
+}
+
+
 class DailyLimitReached(RuntimeError):
     """Free-tier quota is used up for now; re-run later and the job resumes."""
 
@@ -102,3 +124,59 @@ def chat_json(
         content = data["choices"][0]["message"]["content"]
         return json.loads(content)
     raise RuntimeError(f"Groq call failed after {retries} attempts")
+
+
+def _load_env_key(name: str) -> None:
+    """Copy a key from .env into the environment if it is not already set."""
+    if os.environ.get(name) or not ENV_FILE.exists():
+        return
+    for line in ENV_FILE.read_text().splitlines():
+        if line.startswith(f"{name}="):
+            os.environ[name] = line.split("=", 1)[1].strip().strip('"').strip("'")
+
+
+_claude_client = None
+
+
+def chat_json_claude(
+    model: str,
+    system: str,
+    user: str,
+    *,
+    reasoning_effort: str | None = "low",
+    max_tokens: int = 8000,
+) -> dict:
+    """One Claude call whose reply is constrained to LABEL_SCHEMA (structured outputs).
+
+    `reasoning_effort` maps to output_config.effort. The key comes from ANTHROPIC_API_KEY
+    in the environment or .env and is never logged.
+    """
+    import anthropic
+
+    global _claude_client
+    if _claude_client is None:
+        _load_env_key("ANTHROPIC_API_KEY")
+        _claude_client = anthropic.Anthropic(max_retries=8)
+
+    output_config: dict = {"format": {"type": "json_schema", "schema": LABEL_SCHEMA}}
+    if reasoning_effort:
+        output_config["effort"] = reasoning_effort
+    try:
+        response = _claude_client.messages.create(
+            model=model,
+            max_tokens=max_tokens,
+            system=system,
+            messages=[{"role": "user", "content": user}],
+            output_config=output_config,
+        )
+    except anthropic.RateLimitError as exc:
+        raise DailyLimitReached(f"Anthropic rate limit: {exc.message}") from exc
+
+    if os.environ.get("SUPPORTSENSE_LOG_USAGE"):
+        u = response.usage
+        print(f"usage prompt={u.input_tokens} completion={u.output_tokens}", flush=True)
+    if response.stop_reason != "end_turn":
+        print(f"stop_reason={response.stop_reason}; batch skipped", flush=True)
+        return {"labels": []}
+    text = next(b.text for b in response.content if b.type == "text")
+    return json.loads(text)

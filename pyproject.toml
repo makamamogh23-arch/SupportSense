@@ -36,6 +36,7 @@ deberta = [
 # Hosted LLM calls (labeling, synthetic tickets, judging) via Groq's free tier.
 llm = [
     "httpx>=0.27",
+    "anthropic>=2.0",
 ]
 rag = [
     "qdrant-client>=1.9",
