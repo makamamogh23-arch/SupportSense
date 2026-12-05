@@ -71,4 +71,14 @@ evals/               thresholds, gate, golden set, rubric
 
 ## Results
 
-Filled in after the first baseline run. Nothing here before it is measured.
+Measured so far (Dec 5, 2026). Cross-domain numbers, the headline, come once the synthetic test sets are generated.
+
+| What | Model | Score | Notes |
+| --- | --- | --- | --- |
+| Category, Bitext val | TF-IDF + logistic regression | macro-F1 0.999 | Sanity check only: Bitext is templated |
+| Sentiment vs hand labels | TF-IDF + logistic regression | macro-F1 0.869 | 195 blind hand-labeled test tickets |
+| Escalation proxy vs hand labels | TF-IDF + logistic regression | recall 0.833, precision 1.0 | Only 18 positives in the gold set |
+| PII redaction, seeded set | Presidio + phone-shape recognizer | recall 0.995 | Names 0.986; emails, phones, cards 1.0 |
+| LLM labels vs hand labels | Claude Haiku 5.5 | kappa 0.79 sentiment, 0.90 escalation | Sentiment rule set from these rows (in-sample) |
+
+The CI gate fails a change that drops below these levels; thresholds live in `evals/thresholds.yaml`.
