@@ -6,7 +6,7 @@
 - The escalation label is a PROXY from wording only: Bitext records no real outcomes.
 
 Usage:
-    python -m supportsense.data.label_llm [--gold] [--limit 100] [--batch 25] [--reasoning medium]
+    python -m supportsense.data.label_llm [--gold | --all] [--limit 100] [--batch 25] [--reasoning medium]
 """
 
 from __future__ import annotations
@@ -78,6 +78,31 @@ def load_labels(path: Path = LABELS_PATH) -> pd.DataFrame:
     return pd.read_json(path, lines=True, dtype={"ticket_id": str})
 
 
+SUBSET_SIZE = 6000
+
+
+def training_subset(splits: dict[str, pd.DataFrame], n_total: int = SUBSET_SIZE, seed: int = 0) -> pd.DataFrame:
+    """Train rows to label for the sentiment and escalation heads.
+
+    The free Groq tier labels about 2,300 tickets a day, so the heads train on a subset:
+    every train row with emotional wording (where escalation lives), plus train rows in a
+    seeded random order until n_total. The random order matches the shuffle the full run
+    used, so rows labeled earlier count toward the subset. Adds a `stratum` column
+    (emotional | random) for importance weighting at training time.
+    """
+    from supportsense.data.gold import EMOTION
+
+    everything = pd.concat(splits.values(), ignore_index=True).sample(frac=1, random_state=seed)
+    train_ids = set(splits["train"]["ticket_id"])
+    ordered = everything[everything["ticket_id"].isin(train_ids)]
+    emotional = ordered[ordered["text"].str.contains(EMOTION)]
+    rest = ordered[~ordered["ticket_id"].isin(emotional["ticket_id"])]
+    random_part = rest.head(max(n_total - len(emotional), 0))
+    return pd.concat(
+        [emotional.assign(stratum="emotional"), random_part.assign(stratum="random")]
+    ).reset_index(drop=True)
+
+
 def _done_ids(path: Path = LABELS_PATH) -> set[str]:
     """Tickets already labeled with the CURRENT prompt version; older versions are redone."""
     labels = load_labels(path)
@@ -139,9 +164,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=None, help="label only the first N unlabeled rows")
     parser.add_argument("--seed", type=int, default=0, help="shuffle seed, so a --limit pilot is a random sample")
     parser.add_argument("--gold", action="store_true", help="label only the rows in the gold sheet")
+    parser.add_argument("--all", action="store_true", help="label every row, not just the training subset")
     args = parser.parse_args(argv)
 
-    df = pd.concat(load_splits().values(), ignore_index=True).sample(frac=1, random_state=args.seed)
+    splits = load_splits()
+    if args.all or args.gold:
+        df = pd.concat(splits.values(), ignore_index=True).sample(frac=1, random_state=args.seed)
+    else:
+        df = training_subset(splits, seed=args.seed)
     if args.gold:
         from supportsense.data.gold import SHEET
 

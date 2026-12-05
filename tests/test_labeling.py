@@ -69,3 +69,18 @@ def test_older_prompt_versions_are_relabeled(tmp_path, monkeypatch):
     label(_df(4), batch=4, path=path, chat=_fake_chat(calls))
     monkeypatch.setattr(mod, "PROMPT_VERSION", "new")
     assert label(_df(4), batch=4, path=path, chat=_fake_chat(calls)) == 4
+
+
+def test_training_subset_takes_all_emotional_rows_then_random():
+    from supportsense.data.label_llm import training_subset
+
+    train = pd.DataFrame({
+        "ticket_id": [f"tr{i}" for i in range(100)],
+        "text": [f"this damn thing {i}" if i < 10 else f"plain {i}" for i in range(100)],
+    })
+    test = pd.DataFrame({"ticket_id": ["te0"], "text": ["damn test"]})
+    sub = training_subset({"train": train, "test": test}, n_total=30)
+    assert len(sub) == 30
+    assert sub["ticket_id"].is_unique and not sub["ticket_id"].eq("te0").any()
+    assert (sub["stratum"] == "emotional").sum() == 10
+    assert sub[sub.stratum == "emotional"]["text"].str.contains("damn").all()
