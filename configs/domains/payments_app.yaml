@@ -6,6 +6,9 @@ display_name: Payments app (synthetic)
 synthetic: true
 role: held_out_test
 
+description: >-
+  A mobile payments and wallet app: users send money, pay merchants, link bank accounts and cards, and can order a physical debit card.
+
 categories:
   - ACCOUNT
   - CANCEL
@@ -18,6 +21,21 @@ categories:
   - PAYMENT
   - REFUND
   - SHIPPING
+
+# What each shared (Bitext) category means for this product. Synthetic tickets are
+# generated from these, so labels keep Bitext's meaning and only the wording shifts.
+category_hints:
+  ACCOUNT: signing up, identity verification and registration problems, PIN or password resets, closing, editing or switching accounts
+  CANCEL: fees for cancelling a premium plan or closing the account early
+  CONTACT: reaching customer support or a human agent
+  DELIVERY: options and timing for delivery of the physical debit card
+  FEEDBACK: complaints about the app or leaving a review
+  INVOICE: finding, checking or downloading statements and transaction receipts
+  SUBSCRIPTION: subscribing to or unsubscribing from the newsletter or promotional emails
+  ORDER: placing, changing, cancelling or tracking an order made with a merchant through the app
+  PAYMENT: linked payment methods (bank, card) and failed or declined payments
+  REFUND: refund policy, requesting a refund for a payment or purchase, tracking a refund
+  SHIPPING: setting or changing the address the physical card is shipped to
 
 docs: []
 

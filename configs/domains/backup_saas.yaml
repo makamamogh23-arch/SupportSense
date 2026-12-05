@@ -6,6 +6,9 @@ display_name: Backup SaaS (synthetic)
 synthetic: true
 role: held_out_test
 
+description: >-
+  A cloud backup and restore service for laptops, servers and small businesses: files are backed up online, and large restores or first backups can use a physical drive shipped by post.
+
 # Mapped onto the same label set as training so domain shift can be measured.
 categories:
   - ACCOUNT
@@ -19,6 +22,21 @@ categories:
   - PAYMENT
   - REFUND
   - SHIPPING
+
+# What each shared (Bitext) category means for this product. Synthetic tickets are
+# generated from these, so labels keep Bitext's meaning and only the wording shifts.
+category_hints:
+  ACCOUNT: signing up, logging in, resetting a password, deleting or editing an account, switching between personal and business accounts, registration errors
+  CANCEL: fees or penalties for ending the backup plan early
+  CONTACT: reaching customer support or a human agent
+  DELIVERY: options and timing for receiving a restore (download or a restore drive by post)
+  FEEDBACK: complaints about the service or leaving a review
+  INVOICE: finding, checking or downloading invoices
+  SUBSCRIPTION: subscribing to or unsubscribing from the newsletter or service-status emails (not the backup plan itself)
+  ORDER: buying, changing, cancelling or tracking an order for a plan add-on, extra storage, or a seed or restore drive
+  PAYMENT: accepted payment methods and failed or declined payments
+  REFUND: refund policy, requesting a refund, tracking a refund
+  SHIPPING: setting or changing the address a seed or restore drive ships to
 
 docs: []
 #  - name: <product> docs

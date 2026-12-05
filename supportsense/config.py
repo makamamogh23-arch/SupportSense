@@ -41,6 +41,8 @@ class DomainConfig:
     routing: RoutingRules
     docs: tuple[DocSource, ...] = field(default_factory=tuple)
     actions: tuple[str, ...] = field(default_factory=tuple)
+    description: str = ""
+    category_hints: dict[str, str] = field(default_factory=dict)
 
 
 def _require(raw: dict[str, Any], key: str, where: str) -> Any:
@@ -102,6 +104,11 @@ def parse_config(raw: dict[str, Any], where: str = "config") -> DomainConfig:
         for i, d in enumerate(raw.get("docs") or [])
     )
 
+    hints = dict(raw.get("category_hints") or {})
+    unknown_hints = set(hints) - set(categories)
+    if unknown_hints:
+        raise ConfigError(f"{where}: category_hints for unknown categories: {sorted(unknown_hints)}")
+
     return DomainConfig(
         name=_require(raw, "name", where),
         display_name=raw.get("display_name", raw["name"]),
@@ -111,6 +118,8 @@ def parse_config(raw: dict[str, Any], where: str = "config") -> DomainConfig:
         routing=routing,
         docs=docs,
         actions=tuple(raw.get("actions") or ()),
+        description=str(raw.get("description", "")).strip(),
+        category_hints=hints,
     )
 
 
