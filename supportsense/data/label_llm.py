@@ -78,6 +78,14 @@ def load_labels(path: Path = LABELS_PATH) -> pd.DataFrame:
     return pd.read_json(path, lines=True, dtype={"ticket_id": str})
 
 
+def _done_ids(path: Path = LABELS_PATH) -> set[str]:
+    """Tickets already labeled with the CURRENT prompt version; older versions are redone."""
+    labels = load_labels(path)
+    if "prompt_version" not in labels:
+        return set()
+    return set(labels.loc[labels["prompt_version"] == PROMPT_VERSION, "ticket_id"])
+
+
 def label(
     df: pd.DataFrame,
     model: str = DEFAULT_MODEL,
@@ -90,7 +98,7 @@ def label(
     from supportsense.llm import DailyLimitReached, chat_json
 
     chat = chat or chat_json
-    done = set(load_labels(path)["ticket_id"])
+    done = _done_ids(path)
     todo = df[~df["ticket_id"].isin(done)].reset_index(drop=True)
     path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -140,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
         gold_ids = set(pd.read_csv(SHEET, dtype=str)["ticket_id"])
         df = df[df["ticket_id"].isin(gold_ids)]
     if args.limit:
-        done = set(load_labels()["ticket_id"])
+        done = _done_ids()
         df = df[~df["ticket_id"].isin(done)].head(args.limit)
     label(df, model=args.model, batch=args.batch, reasoning_effort=args.reasoning)
     return 0

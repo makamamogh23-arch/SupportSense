@@ -58,3 +58,14 @@ def test_daily_limit_stops_cleanly_and_keeps_progress(tmp_path):
 
     assert label(_df(6), batch=2, path=path, chat=chat) == 2
     assert len(load_labels(path)) == 2
+
+
+def test_older_prompt_versions_are_relabeled(tmp_path, monkeypatch):
+    import supportsense.data.label_llm as mod
+
+    path = tmp_path / "labels.jsonl"
+    calls = []
+    monkeypatch.setattr(mod, "PROMPT_VERSION", "old")
+    label(_df(4), batch=4, path=path, chat=_fake_chat(calls))
+    monkeypatch.setattr(mod, "PROMPT_VERSION", "new")
+    assert label(_df(4), batch=4, path=path, chat=_fake_chat(calls)) == 4
