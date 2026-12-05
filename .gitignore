@@ -27,3 +27,6 @@ logs/
 
 # editor/plugin caches
 .impeccable/
+
+# eval outputs (CI regenerates them)
+evals/results/

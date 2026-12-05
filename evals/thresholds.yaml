@@ -9,7 +9,7 @@ metrics:
   escalation_proxy_recall:                { min: null, tier: cpu }
   sentiment_macro_f1:                     { min: null, tier: cpu }
   pii_recall:                             { min: 0.98, tier: cpu }   # near-total recall target
-  behavioral_assertions_pass_rate:        { min: 1.0,  tier: cpu }
+  behavioral_assertions_pass_rate:        { min: null, tier: cpu }   # set to 1.0 once assertions exist (Weekend 3)
   ragas_faithfulness:                     { min: null, tier: llm }
   ragas_answer_relevancy:                 { min: null, tier: llm }
   ragas_context_recall:                   { min: null, tier: llm }

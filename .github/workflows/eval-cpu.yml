@@ -1,5 +1,5 @@
-# Every PR: CPU-only checks, no LLM. Triage F1 on cached test sets, PII recall,
-# behavioral assertions, unit tests.
+# Every PR: CPU-only checks, no LLM. Unit tests, PII recall on a seeded set,
+# baseline triage F1, then the threshold gate.
 name: eval-cpu
 
 on:
@@ -15,18 +15,17 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.11"
+          enable-cache: true
       - name: Install
-        run: uv sync --extra dev
+        run: uv sync --extra dev --extra triage --extra privacy
       - name: Lint
         run: uv run ruff check .
       - name: Unit tests
-        run: uv run pytest -m "not presidio"
-      # Weekend 3: produce evals/results/cpu.json (triage F1, PII recall, assertions),
-      # then enforce thresholds:
+        run: uv run pytest
+      - name: PII recall (seeded set)
+        run: uv run python -m evals.pii_recall --out evals/results/cpu.json
+      # In-domain Bitext F1 is a sanity check; val split keeps test untouched.
+      - name: Baseline triage F1 (Bitext val)
+        run: uv run python -m evals.triage_eval --split val --out evals/results/cpu.json
       - name: Eval gate
-        run: |
-          if [ ! -f evals/results/cpu.json ]; then
-            echo "::notice::No CPU eval results yet (added in Weekend 3)"
-            exit 0
-          fi
-          uv run python -m evals.gate --tier cpu --results evals/results/cpu.json
+        run: uv run python -m evals.gate --tier cpu --results evals/results/cpu.json
