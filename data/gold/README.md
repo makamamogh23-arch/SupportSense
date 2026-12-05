@@ -16,9 +16,9 @@ Open it in Numbers, Excel or Google Sheets, then export back to CSV with the sam
 | `neutral` | plain request or question with no clear emotion |
 | `positive` | thankful, pleased, friendly enthusiasm |
 
-Politeness alone ("please", "could you") is `neutral`. A plain request to file a complaint, claim or reclamation is `neutral` unless it also states dissatisfaction ("not happy", "my experience was bad"), which makes it `negative`.
+Politeness alone ("please", "could you") is `neutral`. A complaint, claim or reclamation, or a report that something is broken, failed or wrong, is `negative` even when worded calmly ("help me file a complaint", "I can't log in"). A plain question or request with no problem in it is `neutral` ("how do I change my address", "I want to cancel order X").
 
-**escalation**: `1` if the wording shows a real risk of the ticket turning into a formal complaint, otherwise `0`. Mark `1` only if at least one is present:
+**escalation**: `1` if the *wording* shows a real risk of the ticket turning into a formal complaint, otherwise `0`. The topic alone never makes it `1`: complaints, refunds, money, feedback, problem reports and asking for a human are handled by routing rules on category, not by this label. Mark `1` only if at least one is present:
 
 - strong profanity (e.g. the f-word) or insults aimed at the company or staff
 - explicit anger ("I am furious", "this is unacceptable", "worst service")

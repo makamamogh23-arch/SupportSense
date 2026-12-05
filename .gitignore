@@ -31,3 +31,6 @@ logs/
 
 # eval outputs (CI regenerates them)
 evals/results/
+
+# spreadsheet working copies (export to CSV for the pipeline)
+*.numbers
