@@ -59,12 +59,13 @@ evals/               thresholds, gate, golden set, rubric
 - **Training data is synthetic retail.** The Bitext dataset is machine-generated and templated. In-domain F1 is near the ceiling and is reported as a sanity check only; the headline is cross-domain F1.
 - **Test domains are synthetic.** `backup_saas` and `payments_app` tickets are generated, never trained on, and marked `synthetic: true` in their configs.
 - **Escalation is a proxy.** It is learned from wording (anger, urgency, threats to cancel), not from real complaint outcomes.
-- **Separate models per job.** The models that generate test tickets, label data, draft answers and judge answers are listed below, with at least two model families involved.
+- **Labels are LLM-made, checked by hand.** 195 test-split tickets were hand-labeled blind. Claude Haiku 5.5 agrees at kappa 0.79 (sentiment) and 0.90 (escalation proxy); the sentiment rule was set from those rows, so that number is in-sample.
+- **Separate models per job.** The models that generate test tickets, label data, draft answers and judge answers are listed below, across three model families.
 
 | Job | Model |
 | --- | --- |
 | Generate synthetic tickets | `openai/gpt-oss-120b` via Groq (family A) |
-| Label sentiment and escalation proxy | `openai/gpt-oss-120b` via Groq, medium reasoning (family A) |
+| Label sentiment and escalation proxy | Claude Haiku 5.5, medium effort (family C); about $0.85 for all 24.6k tickets |
 | Draft answers | Qwen, 3–4B local or `qwen/qwen3.8-27b` via Groq (family B) |
 | Judge answers | `openai/gpt-oss-120b` via Groq (family A) |
 

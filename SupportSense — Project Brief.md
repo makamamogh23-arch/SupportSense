@@ -8,9 +8,9 @@ SupportSense is an open-source AI assistant for customer support teams that sort
 
 **In plain words:** a customer writes in with a problem. SupportSense decides what kind of problem it is and how upset the customer is, looks up the answer in the product's help docs, and drafts a reply that cites its source. When it is unsure, it hands the ticket to a human agent instead of guessing. It removes personal details before the AI sees anything, logs every decision, and tests itself so a change that makes answers worse is blocked.
 
-**One-line pitch:** a domain-agnostic support copilot with a fine-tuned triage model, cited RAG answers, PII protection, a next-best-action bandit and a CI evaluation gate, built entirely on free resources.
+**One-line pitch:** a domain-agnostic support copilot with a fine-tuned triage model, cited RAG answers, PII protection, a next-best-action bandit and a CI evaluation gate, built on free resources plus about $1 of API spend for labeling.
 
-**Scope:** 4 weekends, ₹0 cost, public GitHub repo under makamamogh23-arch.
+**Scope:** 4 weekends, about $1 of API spend (Claude Haiku labeling; everything else free), public GitHub repo under makamamogh23-arch.
 
 ## Why build it
 
@@ -70,7 +70,7 @@ Every ticket is redacted before any model reads it. Triage then decides whether 
 
 ## Data and free resources
 
-Everything runs on free tools, a Mac and Kaggle's free GPU quota. The only real gap is that no public dataset of real SaaS support tickets exists, so the test sets are partly synthetic and labeled as such.
+Everything runs on free tools, a Mac and Kaggle's free GPU quota, except LLM labeling, which costs about $1 on Claude Haiku 5.5. The only real gap is that no public dataset of real SaaS support tickets exists, so the test sets are partly synthetic and labeled as such.
 
 | Need | Resource | Notes |
 | --- | --- | --- |
@@ -79,7 +79,8 @@ Everything runs on free tools, a Mac and Kaggle's free GPU quota. The only real 
 | Cross-domain test sets | \~1–2K synthetic tickets for 2 domains (e.g. backup SaaS, payments app) | Held out, never trained on; marked synthetic in the README |
 | Help docs for RAG | Docs of 2 open-source SaaS products with permissive licenses | Check each license and robots.txt; index a few hundred pages |
 | GPU for fine-tuning | [Kaggle notebooks](https://www.kaggle.com/docs/efficient-gpu-usage) | About 30 GPU hours a week on P100 or 2x T4; DeBERTa-base on 27K short texts fits in one session |
-| LLM for answers, labeling and judging | Groq free tier: `openai/gpt-oss-120b` (family A); a 3–4B Qwen model on Ollama locally, or `qwen/qwen3.8-27b` on Groq (family B) | Checked Dec 5, 2026: Groq offers gpt-oss and Qwen chat models, no Llama. Free tier is 1,000 requests/day and 8,000 tokens/minute per model. The Mac has 8 GB RAM, so local models must stay at 3–4B. No employer accounts |
+| LLM for answers and judging | Groq free tier: `openai/gpt-oss-120b` (family A); a 3–4B Qwen model on Ollama locally, or `qwen/qwen3.8-27b` on Groq (family B) | Checked Dec 5, 2026: Groq offers gpt-oss and Qwen chat models, no Llama. Free tier is 1,000 requests/day, 8,000 tokens/minute and 200,000 tokens/day per model. The Mac has 8 GB RAM, so local models must stay at 3–4B. No employer accounts |
+| LLM for labeling | Claude Haiku 5.5 (`claude-haiku-5-5`), medium effort, paid API | Groq's 200k tokens/day would take about 10 days for 24.6k tickets. Haiku labels them in about an hour for roughly $0.85 at $0.10 / $0.50 per million input / output tokens. On the 195 hand-labeled rows it matched gpt-oss-120b on escalation (kappa 0.90) and came close on sentiment (0.79 vs 0.82); gpt-oss-20b failed (escalation kappa 0.10) |
 | Embeddings and vector store | bge-small + Qdrant (local) | Same stack as the Clinical Trial Co-Pilot |
 | PII redaction | Microsoft Presidio | Open source, runs locally |
 | Bandit data and estimators | [Open Bandit Pipeline (obp)](https://github.com/st-tech/zr-obp) | Small sample: 10,000 records per campaign/policy pair. Use the dataset only, not the obp library: every obp release pins torch<2 and cannot share an environment with DeBERTa. IPW, doubly robust estimators and a synthetic support-action generator are written in-house (\~100 lines of numpy) |
@@ -104,12 +105,12 @@ Bitext utterances are templated, so both DeBERTa and the TF-IDF baseline are exp
 
 Target numbers are set after the first baseline run. Every metric gets a pass threshold that the CI gate enforces.
 
-**Keeping the evals honest.** If one LLM writes the synthetic tickets, labels the training data and judges the answers, the evals partly grade themselves. Each job uses a separate model, and at least two different model families are involved:
+**Keeping the evals honest.** If one LLM writes the synthetic tickets, labels the training data and judges the answers, the evals partly grade themselves. Each job uses a separate model, and three model families are involved:
 
 | Job | Model |
 | --- | --- |
 | Generate synthetic test tickets | Family A: `openai/gpt-oss-120b` (Groq) |
-| Label sentiment and escalation proxy | Family A: `openai/gpt-oss-120b`, medium reasoning, checked against the hand-labeled gold set |
+| Label sentiment and escalation proxy | Family C: Claude Haiku 5.5, medium effort, checked against the hand-labeled gold set |
 | Draft answers | Family B: Qwen (3–4B local, or `qwen/qwen3.8-27b` on Groq) |
 | Judge answers (LLM-judge rubric, Ragas) | Family A: `openai/gpt-oss-120b`, never the family that drafted the answer |
 
@@ -179,13 +180,13 @@ The biggest risk is overclaiming realism. The README states plainly what is synt
 | LLM-made sentiment labels may be noisy | Hand-checked gold set, labeled blind; report agreement before training on them. Pilot showed low reasoning effort labeled the same wording inconsistently, so labeling uses medium |
 | Bitext has little emotional range: a pilot of 200 rows was 94% neutral, 0% positive and 2.5% escalation, mostly driven by profanity | Report it; the gold set over-samples emotional rows (100 of 300) and reports agreement per sample; expect sentiment and escalation to be the hardest part of the domain shift |
 | Escalation labels come from wording, not real outcomes | Call it an escalation-risk proxy in the code, README and resume; never claim it predicts real complaints |
-| One LLM generating, labeling and judging grades its own work | Separate models per job, at least two model families; README lists them |
+| One LLM generating, labeling and judging grades its own work | Separate models per job across three model families; README lists them |
 | CI runners cannot run a local 7B model | CPU-only checks on every PR; LLM judge via free API on a small golden set; full run nightly |
 | Synthetic test tickets may be too easy or repetitive | Vary prompts and personas; dedupe; spot-read 100 before use |
 | Bandit data is from fashion e-commerce, not support | Present it as off-policy evaluation of next-best-action; add obp synthetic support actions |
 | Docs licenses or scraping limits | Use permissive-license docs only; respect robots.txt; small crawl |
 | Mac has 8 GB RAM, too little for a 7B model | Local models stay at 3–4B; labeling, generation and judging use the Groq free tier; latency reported either way |
-| Groq's model list or free limits change | Labels store model ID, prompt version and date; the labeling job resumes after a daily limit |
+| Groq's model list or free limits change | Labels store model ID, prompt version and date; the labeling job resumes after a limit; labeling moved to Claude Haiku after Groq's 200k tokens/day cap proved too slow |
 | Scope creep past 4 weekends | Synthetic domains moved to Weekend 2 to lighten Weekend 1; Weekend 4 bandit is optional; ship weekends 1–3 first |
 
 ## Resume bullets and talking points

@@ -1,12 +1,13 @@
 """LLM-label sentiment and the escalation-risk proxy for Bitext tickets.
 
-- Batches tickets per request to fit Groq's free tier (1,000 requests/day, 8k tokens/min).
+- Default labeler: Claude Haiku 5.5 at medium effort (matched gpt-oss-120b on the gold set).
+  Batches 25 tickets per request; the Groq path (--provider groq) still works for ₹0 runs.
 - Appends each label to a JSONL cache with the model, prompt version and date, and skips
   tickets already labeled, so a run stopped by the daily limit resumes where it left off.
 - The escalation label is a PROXY from wording only: Bitext records no real outcomes.
 
 Usage:
-    python -m supportsense.data.label_llm [--gold | --all] [--limit 100] [--batch 25] [--reasoning medium]
+    python -m supportsense.data.label_llm [--gold | --subset] [--provider anthropic|groq] [--model ...] [--reasoning medium]
 """
 
 from __future__ import annotations
@@ -20,8 +21,9 @@ import pandas as pd
 
 from supportsense.data.bitext import CACHE_DIR, load_splits
 
-DEFAULT_MODEL = "openai/gpt-oss-120b"
-LABELS_PATH = CACHE_DIR / "labels_llm.jsonl"
+DEFAULT_MODEL = "claude-haiku-5-5"
+DEFAULT_PROVIDER = "anthropic"
+LABELS_PATH = CACHE_DIR / "labels_haiku.jsonl"
 PROMPT_VERSION = "v4"
 SENTIMENTS = ("negative", "neutral", "positive")
 
@@ -164,13 +166,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=None, help="label only the first N unlabeled rows")
     parser.add_argument("--seed", type=int, default=0, help="shuffle seed, so a --limit pilot is a random sample")
     parser.add_argument("--gold", action="store_true", help="label only the rows in the gold sheet")
-    parser.add_argument("--all", action="store_true", help="label every row, not just the training subset")
-    parser.add_argument("--provider", choices=["groq", "anthropic"], default="groq")
+    parser.add_argument(
+        "--subset", action="store_true",
+        help="label only the 6,000-row training subset (for the Groq free tier)",
+    )
+    parser.add_argument("--provider", choices=["groq", "anthropic"], default=DEFAULT_PROVIDER)
     parser.add_argument("--out", type=Path, default=LABELS_PATH, help="labels file (JSONL)")
     args = parser.parse_args(argv)
 
     splits = load_splits()
-    if args.all or args.gold:
+    if not args.subset or args.gold:
         df = pd.concat(splits.values(), ignore_index=True).sample(frac=1, random_state=args.seed)
     else:
         df = training_subset(splits, seed=args.seed)
