@@ -1,0 +1,74 @@
+# SupportSense
+
+An open-source AI assistant for customer support teams. It sorts incoming tickets, drafts answers that cite their source, removes personal data before any model sees it, suggests a next best action, and tests itself so that a change that makes answers worse is blocked.
+
+Any product can be plugged in through one YAML file in `configs/domains/`.
+
+> **Status:** scaffold. Config loading, PII redaction, the audit log, routing rules, the pipeline and the CI gate are in place. Triage, RAG and next-best-action are stubs filled in over the build plan.
+
+## How a ticket flows
+
+```text
+ticket -> Presidio redaction -> triage -> router -> RAG answer with citations
+                                            |             |
+                                            |      low retrieval score
+                                            v             v
+                                         human agent <----+
+every step -> audit log
+```
+
+1. **Redact.** Names, emails, phone and card numbers are replaced with typed placeholders.
+2. **Triage.** Category, sentiment and an escalation-risk proxy.
+3. **Route.** High escalation proxy, low triage confidence or an always-human category goes to a person.
+4. **Answer.** Hybrid retrieval over the product's docs; a weak retrieval score also goes to a person.
+5. **Audit.** Every step is logged to JSONL, with redacted text only.
+
+## Quick start
+
+```bash
+uv sync --extra dev
+uv run pytest -m "not presidio"
+```
+
+For the privacy layer:
+
+```bash
+uv sync --extra dev --extra privacy
+uv run python -m spacy download en_core_web_lg
+uv run pytest
+```
+
+## Layout
+
+```text
+configs/domains/     one YAML per product: categories, docs, routing rules, actions
+data/                loaders, LLM labeling, gold set, synthetic test sets
+supportsense/
+  config.py          domain config loading and validation
+  privacy/           Presidio redaction, audit log
+  triage/            baseline + DeBERTa
+  rag/               indexing, hybrid retrieval, cited answers
+  nba/               contextual bandit + off-policy evaluation
+  routing.py         handoff rules
+  pipeline.py        ticket -> redact -> triage -> route -> answer or human
+evals/               thresholds, gate, golden set, rubric
+.github/workflows/   eval-cpu (every PR), eval-llm (RAG PRs, nightly, full-eval label)
+```
+
+## Honest caveats
+
+- **Training data is synthetic retail.** The Bitext dataset is machine-generated and templated. In-domain F1 is near the ceiling and is reported as a sanity check only; the headline is cross-domain F1.
+- **Test domains are synthetic.** `backup_saas` and `payments_app` tickets are generated, never trained on, and marked `synthetic: true` in their configs.
+- **Escalation is a proxy.** It is learned from wording (anger, urgency, threats to cancel), not from real complaint outcomes.
+- **Separate models per job.** The models that generate test tickets, label data, draft answers and judge answers are listed below, with at least two model families involved.
+
+| Job | Model |
+| --- | --- |
+| Generate synthetic tickets | TBD |
+| Label sentiment and escalation proxy | TBD |
+| Draft answers | TBD |
+| Judge answers | TBD |
+
+## Results
+
+Filled in after the first baseline run. Nothing here before it is measured.

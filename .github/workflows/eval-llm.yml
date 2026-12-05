@@ -1,0 +1,43 @@
+# LLM judge and Ragas through a free API tier (runners have no GPU).
+# - PRs touching RAG code, prompts or domain configs: small golden set (~50 tickets)
+# - `full-eval` label or nightly: full run
+# A missing key or API outage reports "skipped", which fails the gate: re-run before merge.
+name: eval-llm
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - "supportsense/rag/**"
+      - "supportsense/prompts/**"
+      - "configs/domains/**"
+      - "evals/**"
+  schedule:
+    - cron: "30 20 * * *"   # nightly, 02:00 IST
+  workflow_dispatch:
+
+jobs:
+  llm-judge:
+    runs-on: ubuntu-latest
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      EVAL_SIZE: ${{ (github.event_name == 'schedule' || contains(github.event.pull_request.labels.*.name, 'full-eval')) && 'full' || 'golden' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: uv sync --extra dev --extra evals
+      - name: Run LLM evals
+        run: |
+          if [ ! -f evals/golden/golden.jsonl ]; then
+            echo "::notice::No golden set yet (added in Weekend 3)"
+            exit 0
+          fi
+          if [ -z "$GROQ_API_KEY" ]; then
+            echo "::error::GROQ_API_KEY not set; LLM evals skipped, which does not count as a pass"
+            exit 1
+          fi
+          # Weekend 3: run judge + Ragas on $EVAL_SIZE, write evals/results/llm.json
+          uv run python -m evals.gate --tier llm --results evals/results/llm.json

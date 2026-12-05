@@ -1,0 +1,29 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# data and artifacts
+data/raw/
+data/generated/
+data/*.parquet
+data/*.jsonl
+models/
+qdrant_storage/
+logs/
+*.ckpt
+*.safetensors
+
+# secrets
+.env
+.env.*
+
+.DS_Store
+.ipynb_checkpoints/
+
+# editor/plugin caches
+.impeccable/

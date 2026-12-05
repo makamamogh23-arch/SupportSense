@@ -1,0 +1,40 @@
+# Held-out test domain 1. Synthetic tickets, never trained on.
+# TODO (Weekend 2): pick a permissive-license open-source backup product, check its
+# docs license and robots.txt, then fill in `docs`.
+name: backup_saas
+display_name: Backup SaaS (synthetic)
+synthetic: true
+role: held_out_test
+
+# Mapped onto the same label set as training so domain shift can be measured.
+categories:
+  - ACCOUNT
+  - CANCEL
+  - CONTACT
+  - DELIVERY
+  - FEEDBACK
+  - INVOICE
+  - NEWSLETTER
+  - ORDER
+  - PAYMENT
+  - REFUND
+  - SHIPPING
+
+docs: []
+#  - name: <product> docs
+#    source: https://<docs-site>/
+#    license: <license>
+#    max_pages: 300
+
+routing:
+  escalation_threshold: 0.7
+  min_triage_confidence: 0.6
+  min_retrieval_score: 0.5
+  always_human_categories:
+    - REFUND
+    - PAYMENT
+
+actions:
+  - send_guide_link
+  - offer_callback
+  - escalate_to_specialist

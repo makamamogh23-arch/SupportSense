@@ -1,0 +1,32 @@
+# Every PR: CPU-only checks, no LLM. Triage F1 on cached test sets, PII recall,
+# behavioral assertions, unit tests.
+name: eval-cpu
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  cpu-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: uv sync --extra dev
+      - name: Lint
+        run: uv run ruff check .
+      - name: Unit tests
+        run: uv run pytest -m "not presidio"
+      # Weekend 3: produce evals/results/cpu.json (triage F1, PII recall, assertions),
+      # then enforce thresholds:
+      - name: Eval gate
+        run: |
+          if [ ! -f evals/results/cpu.json ]; then
+            echo "::notice::No CPU eval results yet (added in Weekend 3)"
+            exit 0
+          fi
+          uv run python -m evals.gate --tier cpu --results evals/results/cpu.json

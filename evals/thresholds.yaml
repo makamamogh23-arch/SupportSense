@@ -1,0 +1,17 @@
+# Pass thresholds enforced by the CI gate (evals/gate.py).
+# `min: null` means "not set yet": targets are set after the first baseline run.
+# `tier` says which CI job checks it: cpu (every PR) or llm (RAG PRs, nightly, full-eval label).
+
+metrics:
+  triage_category_macro_f1_backup_saas:   { min: null, tier: cpu }
+  triage_category_macro_f1_payments_app:  { min: null, tier: cpu }
+  triage_category_macro_f1_bitext:        { min: null, tier: cpu }   # sanity check only
+  escalation_proxy_recall:                { min: null, tier: cpu }
+  sentiment_macro_f1:                     { min: null, tier: cpu }
+  pii_recall:                             { min: 0.98, tier: cpu }   # near-total recall target
+  behavioral_assertions_pass_rate:        { min: 1.0,  tier: cpu }
+  ragas_faithfulness:                     { min: null, tier: llm }
+  ragas_answer_relevancy:                 { min: null, tier: llm }
+  ragas_context_recall:                   { min: null, tier: llm }
+  citation_accuracy:                      { min: null, tier: llm }
+  judge_rubric_score:                     { min: null, tier: llm }

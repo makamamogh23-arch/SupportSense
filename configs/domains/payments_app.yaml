@@ -1,0 +1,37 @@
+# Held-out test domain 2. Synthetic tickets, never trained on.
+# TODO (Weekend 2): pick a permissive-license open-source payments product, check its
+# docs license and robots.txt, then fill in `docs`.
+name: payments_app
+display_name: Payments app (synthetic)
+synthetic: true
+role: held_out_test
+
+categories:
+  - ACCOUNT
+  - CANCEL
+  - CONTACT
+  - DELIVERY
+  - FEEDBACK
+  - INVOICE
+  - NEWSLETTER
+  - ORDER
+  - PAYMENT
+  - REFUND
+  - SHIPPING
+
+docs: []
+
+routing:
+  # Money issues are riskier here, so the bar for an AI answer is higher.
+  escalation_threshold: 0.6
+  min_triage_confidence: 0.7
+  min_retrieval_score: 0.55
+  always_human_categories:
+    - REFUND
+    - PAYMENT
+    - ACCOUNT
+
+actions:
+  - send_guide_link
+  - offer_callback
+  - escalate_to_specialist

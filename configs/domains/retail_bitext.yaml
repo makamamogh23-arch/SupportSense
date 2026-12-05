@@ -1,0 +1,37 @@
+# Training domain. Bitext customer-support dataset (retail scenarios, CDLA-Sharing).
+# Category names must match Bitext's `category` column; the loader checks this at load time.
+name: retail_bitext
+display_name: Retail (Bitext)
+synthetic: false          # Bitext is itself machine-generated; README says so
+role: train               # train | held_out_test
+
+categories:
+  - ACCOUNT
+  - CANCEL
+  - CONTACT
+  - DELIVERY
+  - FEEDBACK
+  - INVOICE
+  - NEWSLETTER
+  - ORDER
+  - PAYMENT
+  - REFUND
+  - SHIPPING
+
+# No help docs for the training domain; RAG is evaluated on the SaaS domains.
+docs: []
+
+routing:
+  # Escalation score is a proxy learned from wording, not real complaint outcomes.
+  escalation_threshold: 0.7     # at or above: always a human
+  min_triage_confidence: 0.6    # category confidence below this: human
+  min_retrieval_score: 0.5      # best retrieved chunk below this: human
+  always_human_categories:
+    - REFUND
+    - PAYMENT
+
+actions:
+  - send_guide_link
+  - offer_callback
+  - offer_discount
+  - escalate_to_specialist
