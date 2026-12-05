@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -77,6 +78,12 @@ def chat_json(
             wait = _seconds(resp.headers.get("retry-after")) or _seconds(
                 resp.headers.get("x-ratelimit-reset-tokens")
             )
+            try:
+                reason = resp.json()["error"]["message"]
+            except (ValueError, KeyError, TypeError):
+                reason = resp.text[:200]
+            reason = re.sub(r"org_[A-Za-z0-9]+", "org_…", reason)  # never log account ids
+            print(f"{time.strftime('%H:%M:%S')} 429, waiting {wait:.0f}s: {reason}", flush=True)
             if wait > max_wait_s:
                 raise DailyLimitReached(f"rate limit resets in {wait:.0f}s")
             time.sleep(max(wait, 2.0) + 0.5)
@@ -88,6 +95,10 @@ def chat_json(
             time.sleep(1)
             continue
         resp.raise_for_status()
-        content = resp.json()["choices"][0]["message"]["content"]
+        data = resp.json()
+        if os.environ.get("SUPPORTSENSE_LOG_USAGE"):
+            u = data.get("usage", {})
+            print(f"usage prompt={u.get('prompt_tokens')} completion={u.get('completion_tokens')}", flush=True)
+        content = data["choices"][0]["message"]["content"]
         return json.loads(content)
     raise RuntimeError(f"Groq call failed after {retries} attempts")
