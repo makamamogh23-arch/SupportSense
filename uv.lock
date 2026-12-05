@@ -2811,6 +2811,9 @@ dev = [
 evals = [
     { name = "ragas" },
 ]
+llm = [
+    { name = "httpx" },
+]
 nba = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -2839,6 +2842,7 @@ triage = [
 requires-dist = [
     { name = "datasets", marker = "extra == 'triage'", specifier = ">=2.19" },
     { name = "en-core-web-lg", marker = "extra == 'privacy'", url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_lg-3.8.0/en_core_web_lg-3.8.0-py3-none-any.whl" },
+    { name = "httpx", marker = "extra == 'llm'", specifier = ">=0.27" },
     { name = "joblib", marker = "extra == 'triage'", specifier = ">=1.3" },
     { name = "numpy", marker = "extra == 'nba'", specifier = ">=1.26" },
     { name = "ollama", marker = "extra == 'rag'", specifier = ">=0.3" },
@@ -2859,7 +2863,7 @@ requires-dist = [
     { name = "torch", marker = "extra == 'deberta'", specifier = ">=2.2" },
     { name = "transformers", marker = "extra == 'deberta'", specifier = ">=4.40" },
 ]
-provides-extras = ["privacy", "triage", "deberta", "rag", "evals", "nba", "app", "dev"]
+provides-extras = ["privacy", "triage", "deberta", "llm", "rag", "evals", "nba", "app", "dev"]
 
 [[package]]
 name = "sympy"

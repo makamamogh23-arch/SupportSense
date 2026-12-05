@@ -33,6 +33,10 @@ deberta = [
     "torch>=2.2",
     "transformers>=4.40",
 ]
+# Hosted LLM calls (labeling, synthetic tickets, judging) via Groq's free tier.
+llm = [
+    "httpx>=0.27",
+]
 rag = [
     "qdrant-client>=1.9",
     "sentence-transformers>=3.0",

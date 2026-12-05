@@ -30,11 +30,10 @@ uv sync --extra dev
 uv run pytest -m "not presidio"
 ```
 
-For the privacy layer:
+Everything (privacy layer, baseline, LLM labeling). Copy `.env.example` to `.env` and add a Groq key for labeling:
 
 ```bash
-uv sync --extra dev --extra privacy
-uv run python -m spacy download en_core_web_lg
+uv sync --extra dev --extra triage --extra privacy --extra llm
 uv run pytest
 ```
 
@@ -64,10 +63,10 @@ evals/               thresholds, gate, golden set, rubric
 
 | Job | Model |
 | --- | --- |
-| Generate synthetic tickets | TBD |
-| Label sentiment and escalation proxy | TBD |
-| Draft answers | TBD |
-| Judge answers | TBD |
+| Generate synthetic tickets | `openai/gpt-oss-120b` via Groq (family A) |
+| Label sentiment and escalation proxy | `openai/gpt-oss-120b` via Groq, medium reasoning (family A) |
+| Draft answers | Qwen, 3–4B local or `qwen/qwen3.8-27b` via Groq (family B) |
+| Judge answers | `openai/gpt-oss-120b` via Groq (family A) |
 
 ## Results
 

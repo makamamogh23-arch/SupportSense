@@ -79,7 +79,7 @@ Everything runs on free tools, a Mac and Kaggle's free GPU quota. The only real 
 | Cross-domain test sets | \~1–2K synthetic tickets for 2 domains (e.g. backup SaaS, payments app) | Held out, never trained on; marked synthetic in the README |
 | Help docs for RAG | Docs of 2 open-source SaaS products with permissive licenses | Check each license and robots.txt; index a few hundred pages |
 | GPU for fine-tuning | [Kaggle notebooks](https://www.kaggle.com/docs/efficient-gpu-usage) | About 30 GPU hours a week on P100 or 2x T4; DeBERTa-base on 27K short texts fits in one session |
-| LLM for answers and judging | A current small open model on Ollama locally (7–8B class), or a free API tier (e.g. Groq) | Pick the model at build time from what Ollama and Groq offer then; Qwen2.5-7B is the fallback, not the default. 7–8B needs about 16 GB RAM; fall back to 3B or the API. No employer accounts |
+| LLM for answers, labeling and judging | Groq free tier: `openai/gpt-oss-120b` (family A); a 3–4B Qwen model on Ollama locally, or `qwen/qwen3.8-27b` on Groq (family B) | Checked Dec 5, 2026: Groq offers gpt-oss and Qwen chat models, no Llama. Free tier is 1,000 requests/day and 8,000 tokens/minute per model. The Mac has 8 GB RAM, so local models must stay at 3–4B. No employer accounts |
 | Embeddings and vector store | bge-small + Qdrant (local) | Same stack as the Clinical Trial Co-Pilot |
 | PII redaction | Microsoft Presidio | Open source, runs locally |
 | Bandit data and estimators | [Open Bandit Pipeline (obp)](https://github.com/st-tech/zr-obp) | Small sample: 10,000 records per campaign/policy pair. Use the dataset only, not the obp library: every obp release pins torch<2 and cannot share an environment with DeBERTa. IPW, doubly robust estimators and a synthetic support-action generator are written in-house (\~100 lines of numpy) |
@@ -108,10 +108,10 @@ Target numbers are set after the first baseline run. Every metric gets a pass th
 
 | Job | Model |
 | --- | --- |
-| Generate synthetic test tickets | Model family A |
-| Label sentiment and escalation proxy | Model family A or B, checked against the hand-labeled gold set |
-| Draft answers | Model family B |
-| Judge answers (LLM-judge rubric, Ragas) | Model family A, never the same model that drafted the answer |
+| Generate synthetic test tickets | Family A: `openai/gpt-oss-120b` (Groq) |
+| Label sentiment and escalation proxy | Family A: `openai/gpt-oss-120b`, medium reasoning, checked against the hand-labeled gold set |
+| Draft answers | Family B: Qwen (3–4B local, or `qwen/qwen3.8-27b` on Groq) |
+| Judge answers (LLM-judge rubric, Ragas) | Family A: `openai/gpt-oss-120b`, never the family that drafted the answer |
 
 The README names every model used for each job.
 
@@ -176,15 +176,16 @@ The biggest risk is overclaiming realism. The README states plainly what is synt
 | --- | --- |
 | Bitext is synthetic retail data, not real SaaS tickets | Frame it as the training domain; make domain shift the headline finding |
 | Bitext is templated, so in-domain F1 sits near the ceiling and the DeBERTa vs. baseline gap may vanish | Report in-domain F1 as a sanity check only; lead with cross-domain F1 and escalation-proxy recall |
-| LLM-made sentiment labels may be noisy | Hand-checked gold set; report agreement before training on them |
+| LLM-made sentiment labels may be noisy | Hand-checked gold set, labeled blind; report agreement before training on them. Pilot showed low reasoning effort labeled the same wording inconsistently, so labeling uses medium |
+| Bitext has little emotional range: a pilot of 200 rows was 94% neutral, 0% positive and 2.5% escalation, mostly driven by profanity | Report it; the gold set over-samples emotional rows (100 of 300) and reports agreement per sample; expect sentiment and escalation to be the hardest part of the domain shift |
 | Escalation labels come from wording, not real outcomes | Call it an escalation-risk proxy in the code, README and resume; never claim it predicts real complaints |
 | One LLM generating, labeling and judging grades its own work | Separate models per job, at least two model families; README lists them |
 | CI runners cannot run a local 7B model | CPU-only checks on every PR; LLM judge via free API on a small golden set; full run nightly |
 | Synthetic test tickets may be too easy or repetitive | Vary prompts and personas; dedupe; spot-read 100 before use |
 | Bandit data is from fashion e-commerce, not support | Present it as off-policy evaluation of next-best-action; add obp synthetic support actions |
 | Docs licenses or scraping limits | Use permissive-license docs only; respect robots.txt; small crawl |
-| Local 7B model too slow on the Mac | Switch to 3B or a free API tier; latency reported either way |
-| Chosen open model is outdated by build time | Pick the model at the start of Weekend 2 from current Ollama and Groq options |
+| Mac has 8 GB RAM, too little for a 7B model | Local models stay at 3–4B; labeling, generation and judging use the Groq free tier; latency reported either way |
+| Groq's model list or free limits change | Labels store model ID, prompt version and date; the labeling job resumes after a daily limit |
 | Scope creep past 4 weekends | Synthetic domains moved to Weekend 2 to lighten Weekend 1; Weekend 4 bandit is optional; ship weekends 1–3 first |
 
 ## Resume bullets and talking points
