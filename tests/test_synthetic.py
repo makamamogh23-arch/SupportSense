@@ -82,3 +82,15 @@ def test_finalize_dedupes_and_redacts(cfg, tmp_path, monkeypatch):
     assert len(out) == 2
     assert all("a@b.com" not in r["text"] for r in out)
     assert all(r["synthetic"] for r in out)
+
+
+def test_failed_attempt_style_only_in_escalation_cells(cfg):
+    tried = "says they already tried to fix it and it failed"
+    for c in syn.plan_cells(cfg, per_category=100):
+        if tried in c.styles:
+            assert c.escalation == 1
+
+
+def test_prompt_spells_out_target(cfg):
+    for c in syn.plan_cells(cfg, per_category=100)[:40]:
+        assert syn.TARGET_GUIDE[(c.sentiment, c.escalation)] in syn.user_prompt(cfg, c)

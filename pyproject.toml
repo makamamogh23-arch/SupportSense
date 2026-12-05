@@ -32,6 +32,8 @@ triage = [
 deberta = [
     "torch>=2.2",
     "transformers>=4.40",
+    "sentencepiece>=0.2",  # DeBERTa-v3 tokenizer
+    "protobuf>=4.25",
 ]
 # Hosted LLM calls (labeling, synthetic tickets, judging) via Groq's free tier.
 llm = [

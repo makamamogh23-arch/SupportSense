@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RAW_DIR = ROOT / "data" / "generated" / "synthetic_raw"   # git-ignored cache
 OUT_DIR = ROOT / "data" / "synthetic"                     # committed test sets
 GENERATOR_MODEL = "openai/gpt-oss-120b"                   # family A (see brief)
-PROMPT_VERSION = "gen-v1"
+PROMPT_VERSION = "gen-v2"
 
 # Share of each category's tickets per (sentiment, escalation) profile.
 PROFILES: tuple[tuple[str, int, float], ...] = (
@@ -48,8 +48,25 @@ STYLES = (
     "phrased as a question",
     "mentions a made-up name, email or reference number",
     "written in a hurry, run-on sentence",
-    "mentions what they already tried",
 )
+# Only escalation cells may mention a failed earlier attempt: under the label rules,
+# "already tried and it failed" is itself an escalation trigger.
+ESCALATION_STYLES = STYLES + ("says they already tried to fix it and it failed",)
+
+# What each (sentiment, escalation) target means, spelled out for the generator.
+TARGET_GUIDE = {
+    ("neutral", 0): "a plain question or request. No problem, error, failure or complaint, "
+                    "no emotion, and nothing about earlier attempts.",
+    ("negative", 0): "a problem, error, complaint or frustration, at most mild swearing. "
+                     "It must NOT say the problem keeps happening or that they already tried "
+                     "and failed, and must have no threats, demands for a manager or strong anger.",
+    ("negative", 1): "clear escalation in the wording: at least one of strong anger, strong "
+                     "profanity or insults, a threat to cancel / leave / dispute a charge / "
+                     "post a public review / take legal action, a demand for a manager, or "
+                     "saying the problem keeps happening or they already tried and failed.",
+    ("positive", 0): "thankful or pleased (for example after something worked), while still "
+                     "asking a question or making a request. No complaint.",
+}
 
 SYSTEM = """You write realistic customer-support messages for testing a support system.
 Each message is written by a customer of the product below, in first person, as they
@@ -94,21 +111,22 @@ def plan_cells(cfg: DomainConfig, per_category: int = 100, batch: int = 10, seed
             n = round(per_category * share)
             for start in range(0, n, batch):
                 size = min(batch, n - start)
-                styles = tuple(rng.choice(STYLES) for _ in range(size))
+                pool = ESCALATION_STYLES if escalation else STYLES
+                styles = tuple(rng.choice(pool) for _ in range(size))
                 cid = f"{cfg.name}:{category}:{sentiment}:{escalation}:{start}"
                 cells.append(Cell(cid, category, sentiment, escalation, styles))
     return cells
 
 
 def user_prompt(cfg: DomainConfig, cell: Cell) -> str:
-    esc = "1 (the wording must clearly show escalation)" if cell.escalation else "0 (no escalation in the wording)"
     lines = "\n".join(f"{i}. style: {s}" for i, s in enumerate(cell.styles))
     return (
         f"Product: {cfg.description}\n\n"
         f"Topic of every message: {cfg.category_hints[cell.category]}\n"
-        f"Sentiment of every message: {cell.sentiment}\n"
-        f"Escalation of every message: {esc}\n\n"
-        f"Write {len(cell.styles)} messages, one per index, each in its style:\n{lines}"
+        f"Labels of every message: sentiment={cell.sentiment}, escalation={cell.escalation}\n"
+        f"That means each message is {TARGET_GUIDE[(cell.sentiment, cell.escalation)]}\n\n"
+        f"Write {len(cell.styles)} messages, one per index, each in its style, each about a "
+        f"different specific situation within the topic:\n{lines}"
     )
 
 
