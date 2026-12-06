@@ -4,8 +4,8 @@
 # `tier` says which CI job checks it: cpu (every PR) or llm (RAG PRs, nightly, full-eval label).
 
 metrics:
-  triage_category_macro_f1_backup_saas:   { min: null, tier: cpu }
-  triage_category_macro_f1_payments_app:  { min: null, tier: cpu }
+  triage_category_macro_f1_backup_saas:   { min: 0.60, tier: cpu }   # baseline 0.623 (no adaptation)
+  triage_category_macro_f1_payments_app:  { min: 0.50, tier: cpu }   # baseline 0.531 (no adaptation)
   triage_category_macro_f1_bitext:        { min: 0.98, tier: cpu }   # sanity check only; baseline 0.999
   escalation_proxy_recall:                { min: 0.77, tier: cpu }   # vs hand gold (18 positives); baseline 0.833, allows one more miss
   sentiment_macro_f1:                     { min: 0.83, tier: cpu }   # vs hand gold; baseline 0.869

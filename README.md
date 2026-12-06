@@ -71,7 +71,7 @@ evals/               thresholds, gate, golden set, rubric
 
 ## Results
 
-Measured so far (Dec 5, 2026). Cross-domain numbers, the headline, come once the synthetic test sets are generated.
+Measured so far (Dec 5-6, 2026).
 
 | What | Model | Score | Notes |
 | --- | --- | --- | --- |
@@ -82,3 +82,28 @@ Measured so far (Dec 5, 2026). Cross-domain numbers, the headline, come once the
 | LLM labels vs hand labels | Claude Haiku 5.5 | kappa 0.79 sentiment, 0.90 escalation | Sentiment rule set from these rows (in-sample) |
 
 The CI gate fails a change that drops below these levels; thresholds live in `evals/thresholds.yaml`.
+
+### Domain shift (headline, preliminary)
+
+Same TF-IDF baseline, trained on Bitext only, scored on synthetic tickets for two products it never saw (`data/synthetic/`). **Preliminary:** the test labels are generation targets, pending a blind human spot-read of 100 tickets.
+
+| Metric | Bitext | Backup SaaS | Payments app |
+| --- | --- | --- | --- |
+| Category macro-F1 | 0.999 | 0.623 | 0.531 |
+| Sentiment macro-F1 | 0.869 (gold) | 0.413 | 0.438 |
+| Escalation recall | 0.833 (gold) | 0.000 | 0.000 |
+
+Every escalation in Bitext comes from profanity. The synthetic escalations are threats, manager demands and repeated failures, which the model never saw: its highest escalation score on a true escalation was 0.11. Left as is, the router would send these customers to the AI instead of a person.
+
+### Recovery with a few labeled target tickets (preliminary)
+
+Baseline retrained on Bitext plus N labeled tickets from the new product (weighted 10x), scored on the same ~990 held-out tickets; mean of 5 draws (N = 100 uses the whole pool).
+
+| N | Backup SaaS: category / escalation recall | Payments app: category / escalation recall |
+| --- | --- | --- |
+| 0 | 0.625 / 0.00 | 0.527 / 0.00 |
+| 25 | 0.703 / 0.33 | 0.618 / 0.39 |
+| 50 | 0.746 / 0.71 | 0.646 / 0.66 |
+| 100 | 0.827 / 0.76 | 0.736 / 0.76 |
+
+Reproduce with `uv run python -m evals.domain_shift`.

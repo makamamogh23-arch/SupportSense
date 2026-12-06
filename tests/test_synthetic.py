@@ -111,3 +111,21 @@ def test_max_request_splits_cells_and_merges_indexes(cfg, tmp_path, monkeypatch)
     rows = [json.loads(line) for line in (tmp_path / "backup_saas.jsonl").read_text().splitlines()]
     first = [r for r in rows if r["cell_id"] == rows[0]["cell_id"]]
     assert len({r["text"] for r in first}) == len(first)
+
+
+def test_spot_read_sheet_is_blind_balanced_and_scores_itself():
+    from supportsense.data import spot_read
+
+    sheet = spot_read.build()
+    assert len(sheet) == 100 and sheet["ticket_id"].is_unique
+    assert sheet["domain"].value_counts().to_dict() == {"backup_saas": 50, "payments_app": 50}
+    assert (sheet[["category", "sentiment", "escalation"]] == "").all().all()
+
+    import pandas as pd
+    truth = pd.concat(pd.read_json(spot_read.SYN_DIR / f"{d}.jsonl", lines=True) for d in spot_read.DOMAINS)
+    filled = sheet.drop(columns=["category", "sentiment", "escalation"]).merge(
+        truth[["ticket_id", "category", "sentiment", "escalation"]], on="ticket_id")
+    filled["escalation"] = filled["escalation"].astype(str)
+    table, off = spot_read.score(filled)
+    assert table.loc[table.domain == "all", ["category_agree", "sentiment_agree", "escalation_agree"]].eq(1.0).all().all()
+    assert off.empty
