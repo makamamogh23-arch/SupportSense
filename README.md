@@ -87,17 +87,25 @@ The CI gate fails a change that drops below these levels; thresholds live in `ev
 
 Same TF-IDF baseline, trained on Bitext only, scored on synthetic tickets for two products it never saw (`data/synthetic/`). **Preliminary:** the test labels are generation targets, pending a blind human spot-read of 100 tickets.
 
-| Metric | Bitext | Backup SaaS | Payments app |
-| --- | --- | --- | --- |
-| Category macro-F1 | 0.999 | 0.623 | 0.531 |
-| Sentiment macro-F1 | 0.869 (gold) | 0.413 | 0.438 |
-| Escalation recall | 0.833 (gold) | 0.000 | 0.000 |
+Both models trained on Bitext only. Bitext columns: category on the val split; sentiment and escalation against the 195 hand-labeled gold tickets.
 
-Every escalation in Bitext comes from profanity. The synthetic escalations are threats, manager demands and repeated failures, which the model never saw: its highest escalation score on a true escalation was 0.11. Left as is, the router would send these customers to the AI instead of a person.
+| Metric | Model | Bitext | Backup SaaS | Payments app |
+| --- | --- | --- | --- | --- |
+| Category macro-F1 | TF-IDF baseline | 0.999 | 0.623 | 0.531 |
+| | DeBERTa-v3-base | 0.998 | 0.611 | 0.578 |
+| Sentiment macro-F1 | TF-IDF baseline | 0.869 | 0.413 | 0.438 |
+| | DeBERTa-v3-base | 0.893 | 0.597 | 0.603 |
+| Escalation recall | TF-IDF baseline | 0.833 | 0.000 | 0.000 |
+| | DeBERTa-v3-base | 0.944 | 0.382 | 0.391 |
+| Escalation precision | DeBERTa-v3-base | 1.000 | 0.737 | 0.606 |
+
+- **Category does not transfer for either model** (about -38 and -40 points). Truncation is not the cause: reading 128 instead of 64 tokens changes nothing. Each product words its categories differently from Bitext's retail tickets.
+- **Pretraining helps sentiment and escalation.** Every escalation in Bitext comes from profanity; the synthetic ones are threats, manager demands and repeated failures. TF-IDF never flags one (highest score on a true escalation: 0.11). DeBERTa catches about 38%, but would still route most of these customers to the AI instead of a person.
+- DeBERTa was fine-tuned on Kaggle (T4, 3 epochs, `notebooks/finetune_deberta.ipynb`).
 
 ### Recovery with a few labeled target tickets (preliminary)
 
-Baseline retrained on Bitext plus N labeled tickets from the new product (weighted 10x), scored on the same ~990 held-out tickets; mean of 5 draws (N = 100 uses the whole pool).
+TF-IDF baseline retrained on Bitext plus N labeled tickets from the new product (weighted 10x), scored on the same ~990 held-out tickets; mean of 5 draws (N = 100 uses the whole pool).
 
 | N | Backup SaaS: category / escalation recall | Payments app: category / escalation recall |
 | --- | --- | --- |
