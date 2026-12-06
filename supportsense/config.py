@@ -29,6 +29,7 @@ class RoutingRules:
     min_triage_confidence: float
     min_retrieval_score: float
     always_human_categories: tuple[str, ...] = ()
+    escalation_cues: bool = True  # rule-based safety net (supportsense.triage.escalation_rules)
 
 
 @dataclass(frozen=True)
@@ -92,6 +93,7 @@ def parse_config(raw: dict[str, Any], where: str = "config") -> DomainConfig:
             _require(r, "min_retrieval_score", rwhere), "min_retrieval_score", rwhere
         ),
         always_human_categories=always_human,
+        escalation_cues=bool(r.get("escalation_cues", True)),
     )
 
     docs = tuple(

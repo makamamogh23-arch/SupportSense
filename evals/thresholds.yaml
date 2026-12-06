@@ -9,8 +9,11 @@ metrics:
   triage_category_macro_f1_bitext:        { min: 0.98, tier: cpu }   # sanity check only; baseline 0.999
   escalation_proxy_recall:                { min: 0.77, tier: cpu }   # vs hand gold (18 positives); baseline 0.833, allows one more miss
   sentiment_macro_f1:                     { min: 0.83, tier: cpu }   # vs hand gold; baseline 0.869
+  escalation_routed_recall:               { min: 0.77, tier: cpu }   # model OR escalation cues, vs hand gold; baseline 0.833
+  escalation_routed_recall_backup_saas:   { min: 0.88, tier: cpu }   # baseline + cues 0.927; upper bound, see README
+  escalation_routed_recall_payments_app:  { min: 0.88, tier: cpu }   # baseline + cues 0.927
   pii_recall:                             { min: 0.98, tier: cpu }   # near-total recall target
-  behavioral_assertions_pass_rate:        { min: null, tier: cpu }   # set to 1.0 once assertions exist (Weekend 3)
+  behavioral_assertions_pass_rate:        { min: 1.0,  tier: cpu }   # every check in evals/assertions.py must pass
   ragas_faithfulness:                     { min: null, tier: llm }
   ragas_answer_relevancy:                 { min: null, tier: llm }
   ragas_context_recall:                   { min: null, tier: llm }

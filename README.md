@@ -103,6 +103,23 @@ Both models trained on Bitext only. Bitext columns: category on the val split; s
 - **Pretraining helps sentiment and escalation.** Every escalation in Bitext comes from profanity; the synthetic ones are threats, manager demands and repeated failures. TF-IDF never flags one (highest score on a true escalation: 0.11). DeBERTa catches about 38%, but would still route most of these customers to the AI instead of a person.
 - DeBERTa was fine-tuned on Kaggle (T4, 3 epochs, `notebooks/finetune_deberta.ipynb`).
 
+### Escalation cues: a rule-based safety net
+
+Because neither model learns non-profane escalations from Bitext, the router also sends a ticket to a person when a rule-based cue fires (`supportsense/triage/escalation_rules.py`): strong profanity or insults, explicit anger, threats (cancel, dispute, legal, public review), manager demands, and repeated failures. The rules were written from the label rules in `data/gold/README.md` and scored once afterwards; they leave out mild swearing, plain cancel or refund requests, and "I can't do X".
+
+| Escalation recall (precision) | Hand gold | Backup SaaS | Payments app |
+| --- | --- | --- | --- |
+| TF-IDF | 0.833 (1.00) | 0.000 | 0.000 |
+| TF-IDF + cues | 0.833 (1.00) | 0.927 (0.89) | 0.927 (0.88) |
+| DeBERTa | 0.944 (1.00) | 0.382 (0.74) | 0.391 (0.61) |
+| DeBERTa + cues | 0.944 (1.00) | 0.945 (0.80) | 0.964 (0.72) |
+
+On Bitext val the cues alone reach recall 0.917 at precision 1.0. **Upper bound:** the synthetic escalations were generated from the same trigger list the cues encode, so they show the triggers more literally than real customers would; expect lower recall on real tickets.
+
+### Behavioral assertions
+
+`evals/assertions.py` runs 9 fixed checks on the real pipeline (Presidio, triage, routing, audit log) on every PR, and CI requires all of them to pass: PII never reaches a model or the audit log; clear escalations, always-human categories and weak retrieval go to a person; every step is audited; calm tickets trigger no cue; politeness and swapped personal details do not change the outcome; adding a manager demand moves a ticket to a person.
+
 ### Recovery with a few labeled target tickets (preliminary)
 
 TF-IDF baseline retrained on Bitext plus N labeled tickets from the new product (weighted 10x), scored on the same ~990 held-out tickets; mean of 5 draws (N = 100 uses the whole pool).

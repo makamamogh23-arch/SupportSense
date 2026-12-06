@@ -28,8 +28,11 @@ SYNTHETIC_DIR = Path(__file__).resolve().parents[1] / "data" / "synthetic"
 THRESHOLD = 0.5
 
 
-def score(df: pd.DataFrame, preds: list, suffix: str = "") -> dict[str, float]:
-    """Category / sentiment macro-F1 and escalation recall + precision for one labeled frame."""
+def score(df: pd.DataFrame, preds: list, suffix: str = "", texts: list[str] | None = None) -> dict[str, float]:
+    """Category / sentiment macro-F1 and escalation recall + precision for one labeled frame.
+
+    With `texts`, also scores what the router does: a ticket goes to a person when the model
+    flags it OR a rule-based escalation cue fires (escalation_routed_*)."""
     from sklearn.metrics import f1_score, precision_score, recall_score
 
     out = {}
@@ -44,6 +47,12 @@ def score(df: pd.DataFrame, preds: list, suffix: str = "") -> dict[str, float]:
         flagged = [int(p.escalation_risk >= THRESHOLD) for p in preds]
         out[f"escalation_proxy_recall{suffix}"] = recall_score(df["escalation"], flagged, zero_division=0)
         out[f"escalation_proxy_precision{suffix}"] = precision_score(df["escalation"], flagged, zero_division=0)
+        if texts is not None:
+            from supportsense.triage.escalation_rules import escalation_cues
+
+            routed = [int(f or bool(escalation_cues(t))) for f, t in zip(flagged, texts, strict=True)]
+            out[f"escalation_routed_recall{suffix}"] = recall_score(df["escalation"], routed, zero_division=0)
+            out[f"escalation_routed_precision{suffix}"] = precision_score(df["escalation"], routed, zero_division=0)
     return out
 
 
@@ -54,13 +63,15 @@ def evaluate(triager, splits: dict[str, pd.DataFrame], split: str, gold: pd.Data
     results["triage_category_macro_f1_bitext"] = s["category_macro_f1"]
 
     if gold is not None and len(gold):
-        results.update(score(gold[["sentiment", "escalation"]], triager.predict_many(gold["text"].tolist())))
+        results.update(score(gold[["sentiment", "escalation"]], triager.predict_many(gold["text"].tolist()),
+                             texts=gold["text"].tolist()))
         results["gold_n"] = len(gold)
         results["gold_escalation_n"] = int(gold["escalation"].sum())
 
     for path in sorted(SYNTHETIC_DIR.glob("*.jsonl")):
         dom = pd.read_json(path, lines=True)
-        s = score(dom[["category", "sentiment", "escalation"]], triager.predict_many(dom["text"].tolist()), f"_{path.stem}")
+        s = score(dom[["category", "sentiment", "escalation"]], triager.predict_many(dom["text"].tolist()),
+                  f"_{path.stem}", texts=dom["text"].tolist())
         results[f"triage_category_macro_f1_{path.stem}"] = s.pop(f"category_macro_f1_{path.stem}")
         results.update(s)
     return results

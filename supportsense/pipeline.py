@@ -74,7 +74,7 @@ class Pipeline:
             self.audit.record(ticket.ticket_id, "next_best_action", action=nba)
 
         # 4. First gate: may the AI answer at all?
-        route, reasons = route_after_triage(triage, rules)
+        route, reasons = route_after_triage(triage, rules, redacted.text)
         if route is Route.HUMAN:
             return self._finish(ticket.ticket_id, route, reasons, triage, None, nba)
 
