@@ -94,3 +94,16 @@ def test_failed_attempt_style_only_in_escalation_cells(cfg):
 def test_prompt_spells_out_target(cfg):
     for c in syn.plan_cells(cfg, per_category=100)[:40]:
         assert syn.TARGET_GUIDE[(c.sentiment, c.escalation)] in syn.user_prompt(cfg, c)
+
+
+def test_accept_partial_keeps_short_batches_above_share(cfg, tmp_path, monkeypatch):
+    monkeypatch.setattr(syn, "RAW_DIR", tmp_path)
+
+    def chat(model, system, user, reasoning_effort=None):
+        n = len(re.findall(r"^\d+\. style:", user, flags=re.MULTILINE))
+        return {"tickets": [{"i": i, "text": f"ticket {i} {user[-20:]}"} for i in range(max(n - 1, 1))]}
+
+    syn.generate(cfg, per_category=10, chat=chat, accept_partial=0.7)
+    cells = syn.plan_cells(cfg, per_category=10)
+    kept = {c.cell_id for c in cells if len(c.styles) >= 4}  # n-1 >= 0.7n only when n >= 4
+    assert kept <= syn._done_cells(cfg.name)
