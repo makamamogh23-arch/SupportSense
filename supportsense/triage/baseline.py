@@ -44,14 +44,17 @@ class BaselineTriager:
     heads: dict[str, object] = field(default_factory=dict)
 
     @classmethod
-    def train(cls, df: pd.DataFrame, text_col: str = "text") -> BaselineTriager:
+    def train(cls, df: pd.DataFrame, text_col: str = "text", sample_weight=None) -> BaselineTriager:
+        """Fit every head whose label column is fully present. sample_weight upweights rows
+        (used to give a few target-domain tickets more pull during adaptation)."""
         if "category" not in df:
             raise ValueError("training data needs a 'category' column")
         heads = {}
         for head in HEADS:
             if head in df and df[head].notna().all():
                 model = _make_head()
-                model.fit(df[text_col], df[head])
+                fit_params = {} if sample_weight is None else {"clf__sample_weight": sample_weight}
+                model.fit(df[text_col], df[head], **fit_params)
                 heads[head] = model
         return cls(heads)
 
