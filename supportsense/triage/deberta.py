@@ -57,7 +57,9 @@ def build_model(base_model: str, n_categories: int, n_sentiments: int):
     class MultiTaskDeberta(nn.Module):
         def __init__(self):
             super().__init__()
-            self.encoder = AutoModel.from_pretrained(base_model)
+            # Newer transformers load checkpoints in their stored dtype (fp16 for
+            # DeBERTa-v3); training needs fp32 weights, with fp16 only under autocast.
+            self.encoder = AutoModel.from_pretrained(base_model).float()
             hidden = self.encoder.config.hidden_size
             self.dropout = nn.Dropout(0.1)
             self.category = nn.Linear(hidden, n_categories)
