@@ -96,14 +96,18 @@ def test_prompt_spells_out_target(cfg):
         assert syn.TARGET_GUIDE[(c.sentiment, c.escalation)] in syn.user_prompt(cfg, c)
 
 
-def test_accept_partial_keeps_short_batches_above_share(cfg, tmp_path, monkeypatch):
+def test_max_request_splits_cells_and_merges_indexes(cfg, tmp_path, monkeypatch):
     monkeypatch.setattr(syn, "RAW_DIR", tmp_path)
+    sizes = []
 
     def chat(model, system, user, reasoning_effort=None):
         n = len(re.findall(r"^\d+\. style:", user, flags=re.MULTILINE))
-        return {"tickets": [{"i": i, "text": f"ticket {i} {user[-20:]}"} for i in range(max(n - 1, 1))]}
+        sizes.append(n)
+        return {"tickets": [{"i": i, "text": f"ticket {len(sizes)}-{i}"} for i in range(n)]}
 
-    syn.generate(cfg, per_category=10, chat=chat, accept_partial=0.7)
-    cells = syn.plan_cells(cfg, per_category=10)
-    kept = {c.cell_id for c in cells if len(c.styles) >= 4}  # n-1 >= 0.7n only when n >= 4
-    assert kept <= syn._done_cells(cfg.name)
+    syn.generate(cfg, per_category=10, chat=chat, max_request=3)
+    assert max(sizes) <= 3
+    assert len(syn._done_cells(cfg.name)) == len(syn.plan_cells(cfg, per_category=10))
+    rows = [json.loads(line) for line in (tmp_path / "backup_saas.jsonl").read_text().splitlines()]
+    first = [r for r in rows if r["cell_id"] == rows[0]["cell_id"]]
+    assert len({r["text"] for r in first}) == len(first)

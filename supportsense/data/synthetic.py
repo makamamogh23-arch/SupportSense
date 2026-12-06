@@ -163,10 +163,11 @@ def generate(
     chat=None,
     reasoning_effort: str = "none",
     model: str = GENERATOR_MODEL,
-    accept_partial: float | None = None,
+    max_request: int | None = None,
 ) -> int:
-    """accept_partial: keep a short batch if at least this share of it came back (used for
-    final leftovers, where the model keeps omitting a few tickets of a cell)."""
+    """max_request: split each cell into requests of at most this many tickets. Long
+    escalation messages need ~130 output tokens each, so 10 of them overrun the
+    900-token output cap and come back short; 5 per request fits."""
     """Generate every planned cell not yet in the raw cache. Returns tickets written."""
     from supportsense.llm import DailyLimitReached, chat_json
 
@@ -181,18 +182,21 @@ def generate(
     path.parent.mkdir(parents=True, exist_ok=True)
     written = 0
     for k, cell in enumerate(todo, 1):
+        size = max_request or len(cell.styles)
+        tickets: dict[int, str] = {}
         try:
-            resp = chat(model, SYSTEM, user_prompt(cfg, cell), reasoning_effort=reasoning_effort)
+            for start in range(0, len(cell.styles), size):
+                part = Cell(cell.cell_id, cell.category, cell.sentiment, cell.escalation,
+                            cell.styles[start : start + size])
+                resp = chat(model, SYSTEM, user_prompt(cfg, part), reasoning_effort=reasoning_effort)
+                got = parse_tickets(resp, len(part.styles))
+                tickets.update({start + i: t for i, t in got.items()})
         except DailyLimitReached as exc:
             print(f"Stopping: {exc}. Re-run later to resume.")
             break
-        tickets = parse_tickets(resp, len(cell.styles))
         if len(tickets) < len(cell.styles):
-            enough = accept_partial is not None and len(tickets) >= accept_partial * len(cell.styles)
-            if not enough:
-                print(f"{cell.cell_id}: got {len(tickets)}/{len(cell.styles)}, will retry next run")
-                continue  # cell stays undone
-            print(f"{cell.cell_id}: keeping partial batch {len(tickets)}/{len(cell.styles)}")
+            print(f"{cell.cell_id}: got {len(tickets)}/{len(cell.styles)}, will retry next run")
+            continue  # cell stays undone; partial batches are not kept
         now = datetime.now(UTC).isoformat(timespec="seconds")
         with path.open("a", encoding="utf-8") as fh:
             for i, text in sorted(tickets.items()):
@@ -255,8 +259,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--per-category", type=int, default=100)
     parser.add_argument("--reasoning", choices=["none", "low", "medium", "high"], default="none")
     parser.add_argument("--model", default=GENERATOR_MODEL)
-    parser.add_argument("--accept-partial", type=float, default=None,
-                        help="keep short batches with at least this share of tickets (e.g. 0.7)")
+    parser.add_argument("--max-request", type=int, default=None,
+                        help="split cells into requests of at most this many tickets (e.g. 5)")
     parser.add_argument("--finalize", action="store_true", help="dedupe, redact and write the test set")
     args = parser.parse_args(argv)
     cfg = load_config(args.domain)
@@ -266,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
         finalize(cfg.name)
     else:
         generate(cfg, args.per_category, reasoning_effort=args.reasoning, model=args.model,
-                 accept_partial=args.accept_partial)
+                 max_request=args.max_request)
     return 0
 
 
