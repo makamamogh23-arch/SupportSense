@@ -82,8 +82,43 @@ def _encode(tokenizer, texts: list[str], max_length: int):
     return tokenizer(texts, padding=True, truncation=True, max_length=max_length, return_tensors="pt")
 
 
-def train(train_df: pd.DataFrame, val_df: pd.DataFrame, out_dir: str | Path, cfg: TrainConfig | None = None) -> dict:
-    """Fine-tune and save the best epoch (by mean of category macro-F1 and escalation recall)."""
+def _grow_state(state: dict, old: LabelMaps, new: LabelMaps) -> dict:
+    """Adapt a saved state dict to label maps that may hold extra classes (e.g. `positive`
+    sentiment, absent from Bitext): rows of known classes are copied by name, new rows keep
+    the fresh initialisation of the target model."""
+    torch, _ = _torch()
+    state = dict(state)
+    for head, old_labels, new_labels in (("category", old.category, new.category),
+                                          ("sentiment", old.sentiment, new.sentiment)):
+        if old_labels == new_labels:
+            continue
+        for part in ("weight", "bias"):
+            key = f"{head}.{part}"
+            src = state[key]
+            shape = (len(new_labels),) + tuple(src.shape[1:])
+            dst = torch.zeros(shape, dtype=src.dtype)
+            torch.nn.init.normal_(dst, std=0.02) if part == "weight" else None
+            for j, label in enumerate(new_labels):
+                if label in old_labels:
+                    dst[j] = src[old_labels.index(label)]
+            state[key] = dst
+    return state
+
+
+def train(
+    train_df: pd.DataFrame,
+    val_df: pd.DataFrame,
+    out_dir: str | Path,
+    cfg: TrainConfig | None = None,
+    init_dir: str | Path | None = None,
+    keep_last: bool = False,
+) -> dict:
+    """Fine-tune and save the best epoch (by mean of category macro-F1 and escalation recall).
+
+    init_dir: start from a saved model (domain adaptation) instead of the pretrained encoder;
+    label classes present in train_df but not in that model are added to its heads.
+    keep_last: save the last epoch instead of the best one on val_df.
+    """
     torch, nn = _torch()
     from sklearn.metrics import f1_score, recall_score
     from transformers import AutoTokenizer, get_linear_schedule_with_warmup
@@ -92,11 +127,20 @@ def train(train_df: pd.DataFrame, val_df: pd.DataFrame, out_dir: str | Path, cfg
     torch.manual_seed(cfg.seed)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     maps = LabelMaps.from_frame(train_df)
+    old_maps = None
+    if init_dir is not None:
+        old_maps = LabelMaps(**json.loads(Path(init_dir, "label_maps.json").read_text()))
+        maps = LabelMaps(sorted(set(old_maps.category) | set(maps.category)),
+                         sorted(set(old_maps.sentiment) | set(maps.sentiment)))
     cat_ix = {c: i for i, c in enumerate(maps.category)}
     sen_ix = {s: i for i, s in enumerate(maps.sentiment)}
 
-    tokenizer = AutoTokenizer.from_pretrained(cfg.base_model)
-    model = build_model(cfg.base_model, len(maps.category), len(maps.sentiment)).to(device)
+    tokenizer = AutoTokenizer.from_pretrained(init_dir or cfg.base_model)
+    model = build_model(cfg.base_model, len(maps.category), len(maps.sentiment))
+    if init_dir is not None:
+        state = torch.load(Path(init_dir, "heads_and_encoder.pt"), map_location="cpu")
+        model.load_state_dict(_grow_state(state, old_maps, maps))
+    model = model.to(device)
 
     def tensors(df):
         enc = _encode(tokenizer, df["text"].tolist(), cfg.max_length)
@@ -147,6 +191,8 @@ def train(train_df: pd.DataFrame, val_df: pd.DataFrame, out_dir: str | Path, cfg
         history.append(metrics)
         print(metrics, flush=True)
         score = (metrics["category_macro_f1"] + metrics["escalation_recall"]) / 2
+        if keep_last:
+            score = float(epoch)
         if score > best:
             best = score
             save(model, tokenizer, maps, cfg, out_dir)
