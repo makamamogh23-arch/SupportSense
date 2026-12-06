@@ -24,7 +24,7 @@ jobs:
       EVAL_SIZE: ${{ (github.event_name == 'schedule' || contains(github.event.pull_request.labels.*.name, 'full-eval')) && 'full' || 'golden' }}
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.11"
       - name: Install
