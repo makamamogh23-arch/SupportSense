@@ -83,9 +83,9 @@ Measured so far (Dec 5-6, 2026).
 
 The CI gate fails a change that drops below these levels; thresholds live in `evals/thresholds.yaml`.
 
-### Domain shift (headline, preliminary)
+### Domain shift (headline)
 
-Same TF-IDF baseline, trained on Bitext only, scored on synthetic tickets for two products it never saw (`data/synthetic/`). **Preliminary:** the test labels are generation targets, pending a blind human spot-read of 100 tickets.
+Models trained on Bitext only, scored on synthetic tickets for two products they never saw (`data/synthetic/`). Test labels are generation targets, checked by a blind human spot-read (below).
 
 Both models trained on Bitext only. Bitext columns: category on the val split; sentiment and escalation against the 195 hand-labeled gold tickets.
 
@@ -102,6 +102,21 @@ Both models trained on Bitext only. Bitext columns: category on the val split; s
 - **Category does not transfer for either model** (about -38 and -40 points). Truncation is not the cause: reading 128 instead of 64 tokens changes nothing. Each product words its categories differently from Bitext's retail tickets.
 - **Pretraining helps sentiment and escalation.** Every escalation in Bitext comes from profanity; the synthetic ones are threats, manager demands and repeated failures. TF-IDF never flags one (highest score on a true escalation: 0.11). DeBERTa catches about 38%, but would still route most of these customers to the AI instead of a person.
 - DeBERTa was fine-tuned on Kaggle (T4, 3 epochs, `notebooks/finetune_deberta.ipynb`).
+
+### How good are the synthetic labels? (human spot-read)
+
+One person labeled 100 synthetic tickets (50 per product) blind, without seeing the intended labels; 99 were labeled.
+
+| Agreement with intended label | All | Backup SaaS | Payments app |
+| --- | --- | --- | --- |
+| Category (exact) | 0.77 | 0.78 | 0.76 |
+| Category (intended one among two listed) | 0.83 | 0.86 | 0.80 |
+| Sentiment | 0.87 (kappa 0.77) | 0.88 | 0.86 |
+| Escalation | 0.95 (kappa 0.88) | 0.96 | 0.94 |
+
+- **Escalation labels are reliable.** Every intended escalation was confirmed. The 5 disagreements are tickets the person marked as escalation that the rules do not count, mostly plain requests for a human.
+- **Category labels are noisier,** for two reasons: mixed tickets (a lost drive that is also a complaint), and 4 tickets with no topic at all ("your service is trash, I'm cancelling"). The 11 Bitext categories also have no slot for "the product is not working", which a SaaS product needs.
+- **The shift is real, not label noise.** On the same 99 tickets the person reaches 0.79 category accuracy against the intended labels; TF-IDF and DeBERTa both reach 0.56. Read the cross-domain category F1 against a human ceiling of roughly 0.8, not 1.0.
 
 ### Escalation cues: a rule-based safety net
 
@@ -120,7 +135,7 @@ On Bitext val the cues alone reach recall 0.917 at precision 1.0. **Upper bound:
 
 `evals/assertions.py` runs 9 fixed checks on the real pipeline (Presidio, triage, routing, audit log) on every PR, and CI requires all of them to pass: PII never reaches a model or the audit log; clear escalations, always-human categories and weak retrieval go to a person; every step is audited; calm tickets trigger no cue; politeness and swapped personal details do not change the outcome; adding a manager demand moves a ticket to a person.
 
-### Recovery with a few labeled target tickets (preliminary)
+### Recovery with a few labeled target tickets
 
 Each model is adapted with N labeled tickets from the new product and scored on the same ~990 held-out tickets (same 100-ticket pool for both models). TF-IDF is retrained with the target tickets weighted 10x; DeBERTa continues from its Bitext model for 2 epochs on the target tickets repeated 10x plus 2,000 Bitext tickets. Means over 5 draws (TF-IDF) or 3 draws (DeBERTa); N = 100 uses the whole pool.
 

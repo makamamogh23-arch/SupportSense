@@ -51,11 +51,18 @@ def score(sheet: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     truth = pd.concat(pd.read_json(SYN_DIR / f"{d}.jsonl", lines=True) for d in DOMAINS)
     m = filled.merge(truth[["ticket_id", "category", "sentiment", "escalation"]], on="ticket_id",
                      suffixes=("_human", "_intended"))
+    # A human may list two categories ("FEEDBACK & PAYMENT") for a mixed ticket: strict
+    # agreement needs an exact match, lenient agreement needs the intended one among them.
+    m["category_lenient"] = [
+        c in [x.strip() for x in h.split("&")] for h, c in zip(m["category_human"], m["category_intended"], strict=True)
+    ]
     rows = []
     for dom, part in [("all", m), *m.groupby("domain")]:
         r = {"domain": dom, "n": len(part)}
         for f in ("category", "sentiment", "escalation"):
             r[f"{f}_agree"] = round((part[f + "_human"] == part[f + "_intended"]).mean(), 3)
+        r["category_agree_lenient"] = round(part["category_lenient"].mean(), 3)
+        r["unclear"] = int((part["category_human"] == "UNCLEAR").sum())
         rows.append(r)
     fields = ("category", "sentiment", "escalation")
     off = m[~(m[[f + "_human" for f in fields]].values == m[[f + "_intended" for f in fields]].values).all(axis=1)]
