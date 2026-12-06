@@ -122,13 +122,21 @@ On Bitext val the cues alone reach recall 0.917 at precision 1.0. **Upper bound:
 
 ### Recovery with a few labeled target tickets (preliminary)
 
-TF-IDF baseline retrained on Bitext plus N labeled tickets from the new product (weighted 10x), scored on the same ~990 held-out tickets; mean of 5 draws (N = 100 uses the whole pool).
+Each model is adapted with N labeled tickets from the new product and scored on the same ~990 held-out tickets (same 100-ticket pool for both models). TF-IDF is retrained with the target tickets weighted 10x; DeBERTa continues from its Bitext model for 2 epochs on the target tickets repeated 10x plus 2,000 Bitext tickets. Means over 5 draws (TF-IDF) or 3 draws (DeBERTa); N = 100 uses the whole pool.
 
-| N | Backup SaaS: category / escalation recall | Payments app: category / escalation recall |
-| --- | --- | --- |
-| 0 | 0.625 / 0.00 | 0.527 / 0.00 |
-| 25 | 0.703 / 0.33 | 0.618 / 0.39 |
-| 50 | 0.746 / 0.71 | 0.646 / 0.66 |
-| 100 | 0.827 / 0.76 | 0.736 / 0.76 |
+| N | Model | Backup SaaS: category / sentiment / escalation recall | Payments app: category / sentiment / escalation recall |
+| --- | --- | --- | --- |
+| 0 | TF-IDF | 0.625 / 0.418 / 0.00 | 0.527 / 0.438 / 0.00 |
+| | DeBERTa | 0.609 / 0.599 / 0.38 | 0.578 / 0.603 / 0.40 |
+| 25 | TF-IDF | 0.703 / 0.509 / 0.33 | 0.618 / 0.545 / 0.39 |
+| | DeBERTa | 0.691 / 0.614 / 0.85 | 0.662 / 0.605 / 0.84 |
+| 50 | TF-IDF | 0.746 / 0.545 / 0.71 | 0.646 / 0.589 / 0.66 |
+| | DeBERTa | 0.742 / 0.617 / 0.87 | 0.676 / 0.610 / 0.91 |
+| 100 | TF-IDF | 0.827 / 0.651 / 0.76 | 0.736 / 0.714 / 0.76 |
+| | DeBERTa | 0.809 / 0.624 / 0.86 | 0.743 / 0.611 / 0.92 |
 
-Reproduce with `uv run python -m evals.domain_shift`.
+- **Escalation:** DeBERTa needs 25 target tickets to reach about 0.85 recall; TF-IDF reaches 0.76 at 100.
+- **Category:** both recover about the same; the transformer does not help here.
+- **Sentiment:** DeBERTa starts higher but barely improves; TF-IDF passes it at N = 100. DeBERTa adds the `positive` class from scratch (Bitext has none) with about 5 examples per 100 tickets, 2 epochs and a low learning rate.
+
+Reproduce with `uv run python -m evals.domain_shift` (TF-IDF) and `notebooks/recovery_deberta.ipynb` on Kaggle (DeBERTa).
